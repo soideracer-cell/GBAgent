@@ -140,9 +140,9 @@ def action(a):
                 if initial.get('scene')!='choice' or not initial.get('ready'):
                     return dict(state=initial,moves=0,stop='not_ready')
             def press_option(key):
-                rest=8
+                rest=40 if initial.get('prompt')=='角色' else 8
                 if key=='A':
-                    rest=65 if initial['scene'] in ('menu','party_actions') else 24
+                    rest=65 if initial['scene'] in ('menu','main_menu','party_actions') else 24
                 return action(dict(op='press',source=a.get('source','agent'),
                                    key=key,frames=1,rest=rest))
             result=select_option(initial,a.get('target'),press_option,

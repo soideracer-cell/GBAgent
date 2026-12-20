@@ -121,11 +121,17 @@ def view(e,r,s):
         else:
             s.update(scene='starter',cursor=index,ready=0x813425d in tasks)
         return
+    if cb!=0x8085e5d:
+        from opening import opening
+        screen=opening(cb,tasks,iw,r)
+        if screen:
+            s.update(screen)
+            if cb!=0x802f6b1 or screen['scene']=='main_menu':return
     if cb not in (0x8085e5d,0x802f6b1):
         s.update(scene='special')
         return
     field='map' in s and 0x809d88d in tasks
-    s['scene']='field' if field else 'intro_or_transition'
+    s.setdefault('scene','field' if field else 'intro_or_transition')
     if 0x80e215d in tasks:
         # The yes/no task discards input during the opening delay.
         task=next(i for i in range(0x5e00,0x6080,40) if iw[i+4]==1 and read(iw,i)==0x80e215d)
@@ -133,13 +139,13 @@ def view(e,r,s):
     elif 0x8098155 in tasks:s['scene']='dialogue'
     # A message task can finish while its window remains on screen.
     if s['scene'] in ('field','dialogue','choice'):
-        s['text_box']={'choice':'choice','dialogue':'active'}.get(s['scene'],'unknown')
+        s.setdefault('text_box',{'choice':'choice','dialogue':'active'}.get(s['scene'],'unknown'))
     end=read(r,0x201b0)-0x2000000
     if 0x21fc4<end<=0x223ac:
         # EX+ DP printer: active byte, then state. Cross-check the consumed
         # control byte so a stale cursor alone cannot authorize input.
         active,phase=r[0x201cb:0x201cd]
-        if cb==0x802f6b1 and s['scene']=='intro_or_transition' and active==1:
+        if cb==0x802f6b1 and s['scene'] in ('intro_or_transition','intro_animation') and active==1:
             s.update(scene='dialogue',text_box='active')
         if s['scene']=='dialogue' and active==1 and (phase,r[end-1]) in ((2,0xfb),(3,0xfa)):
             s['text_box']='page_wait'
@@ -148,6 +154,7 @@ def view(e,r,s):
         if (s['scene']=='field' and iw[0xe41]==2
                 and read(iw,0xe44)==0x809ac99 and active==0 and r[end-1]==0xff):
             s.update(scene='dialogue',text_box='end_wait')
+        if s['scene']=='intro_animation':return
         t=chinese(r[0x21fc4:end]).strip()
         if t and not t.startswith('[f9]'):
             s.update(last_text=t[-320:],printing=r[0x201cb]==1 and r[0x201cc]==0)

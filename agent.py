@@ -20,7 +20,7 @@ def mcp():
             description=(
                 'GBA. observe state; inspect details; screenshot PNG. look terrain. '
                 'Absolute x,y: plan/walk/approach (optional avoid_grass); talk x,y approaches then interacts, omit both if facing. '
-                'advance dialogue/encounter/battle; check stop, dialogue, state. '
+                'advance intro_animation/dialogue/encounter/battle; check stop, dialogue, state. '
                 'target: select exact listed menu option, single battle command or move (moves/escape wait for decision); '
                 'find_item exact bag name, type_name ASCII alphanumeric, set_clock HH:MM (all three leave confirmation); '
                 'navigate visited map ID; atlas reachable or map ID, omit for all links. map footprints. '

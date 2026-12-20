@@ -42,6 +42,15 @@ def converse(op, initial, step, interrupted, *, resumed=False):
         if interrupted():
             stop = 'interrupted'
             break
+        if op=='advance' and (scene=='intro_animation' or
+                (scene=='naming' and not state.get('ready'))):
+            if elapsed>=MAX_FRAMES:
+                stop='limit'
+                break
+            state=step('')
+            elapsed+=1
+            ready=0
+            continue
         if scene not in ('field', 'dialogue'):
             stop = scene or 'unsupported'
             break

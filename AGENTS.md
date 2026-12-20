@@ -8,6 +8,8 @@
 - `start` 显示观战地址。默认指令模式，等待时游戏静止。观众可开启声音、切到实时运行，此时思考期间游戏继续，操作前重新观察。人类接管或暂停后等待交还或恢复，不擅自停服。
 - 先读动作返回，详情用 inspect。随时可 screenshot，CLI 用看图工具打开返回的 PNG。special、unknown、卡住或询问不清时先看图。过渡用 `timeline WAIT:60`，不要重复 observe 等待。
 
+开场遇到 intro_animation 用 advance。opening 可看完片头或按 START 跳过，title 按 START。main_menu 有选项时用 select，先确认是否要新开游戏。角色和名字确认由你决定。
+
 ## 探索与对话
 - look 显示附近地图。objects 是人物或物体的绝对坐标。选好后用 `talk 9 6` 接近并交互一次。目标移动就重新 look。已面向目标用 talk，只想走近并面向它用 `approach 9 6`。
 - `plan 9 7` 规划，`walk 9 7` 行走。walk、approach 最多 12 步，transitioned 表示已过图。三者可加 --avoid-grass（MCP 用 avoid_grass=true）绕开 G 草丛，仍可能遇敌。
