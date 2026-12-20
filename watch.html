@@ -2035,6 +2035,7 @@
         </span>
       </div>
       <div class="action-row">
+        <button id="idleMode" class="action-btn" type="button" disabled aria-pressed="false" title="开启后 Agent 思考时仍按原速运行，可能错过限时事件。重启后恢复指令模式">指令模式</button>
         <button id="cleanBtn" class="action-btn" type="button" aria-pressed="false" title="隐藏界面，只看画面">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
           <span>纯净模式</span>
@@ -2274,7 +2275,7 @@
   <footer class="footer">
     <span>GBAgent Spectator Console</span>
     <span>Local Link · X-GBA</span>
-    <span>Status 120ms · Frame on change</span>
+    <span>Status 120ms · Adaptive video · ~30 FPS</span>
   </footer>
 </div>
 
@@ -2733,7 +2734,7 @@
     dom.ownerBadge.classList.toggle('is-human', ownerHuman);
     dom.ownerBadge.title = ownerHuman ? '当前由人工控制' : '当前由 Agent 控制';
 
-    dom.pauseBadge.textContent = state.paused ? '已暂停' : '运行中';
+    dom.pauseBadge.textContent = state.paused ? '已暂停' : state.owner === 'agent' && performance.now() - lastMotion > 800 ? '等待 Agent 操作' : '运行中';
     dom.pauseBadge.classList.toggle('is-paused', state.paused);
 
     dom.speedBadge.textContent = speedLabel;
@@ -3207,7 +3208,15 @@
 
   let statusInFlight = false;
 
+  // Poll metadata slowly, but stream frames during active input.
+  let lastMotion = -Infinity;
   function applyStatus(raw) {
+    const mode = document.getElementById('idleMode');
+    mode.disabled = typeof raw.realtime !== 'boolean';
+    mode.setAttribute('aria-pressed', String(!!raw.realtime));
+    mode.textContent = raw.realtime ? '实时运行' : '指令模式';
+    mode.onclick = () => runCommand('realtime', {value: !raw.realtime});
+    if (state.frame != null && raw.frame !== state.frame) lastMotion = performance.now();
     state.owner = raw.owner === 'human' ? 'human' : 'agent';
     state.paused = Boolean(raw.paused);
     state.speed = normalizeSpeed(raw.speed);
@@ -3660,6 +3669,12 @@
 
     fetchStatus();
     setInterval(fetchStatus, STATUS_INTERVAL);
+    setInterval(() => {
+      if (document.hidden || !state.online || state.paused || state.frameLoading ||
+          performance.now() - lastMotion > 200 || Date.now() < state.frameRetryAfter ||
+          Date.now() - state.lastFrameAttempt < 23) return;
+      void loadFrame(String(state.frame));
+    }, 33);
     fetchMemory();
     setInterval(fetchMemory, MEMORY_INTERVAL);
   }

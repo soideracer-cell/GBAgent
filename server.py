@@ -11,6 +11,19 @@ host=f'127.0.0.1:{port}'
 lock=threading.RLock()
 speed=float(os.getenv('GBA_SPEED','1'))
 owner='agent'
+realtime=False
+
+def idle_frames():
+    # Keep the emulator serialized with commands. Never replay missed ticks.
+    deadline=time.perf_counter()
+    while True:
+        with lock:
+            active=realtime and not paused and owner=='agent'
+            if active:
+                e.step()
+        now=time.perf_counter()
+        deadline=max(now,deadline+1/60) if active else now+.05
+        time.sleep(deadline-now)
 interrupt=threading.Event()
 def restore(path):
     # Render a preview on the local core, then roll back the frame and sound.
@@ -188,10 +201,10 @@ class Handler(BaseHTTPRequestHandler):
             if e.image:e.image.save(buf,'PNG')
             return self.reply(buf.getvalue(),'image/png')
         if self.path=='/status':
-            return self.reply(dict(frame=e.frame,paused=paused,events=history[:],visited=len(seen),profile=profile,speed=speed,owner=owner,audio=e.audio_id,rate=e.rate))
+            return self.reply(dict(frame=e.frame,realtime=realtime,paused=paused,events=history[:],visited=len(seen),profile=profile,speed=speed,owner=owner,audio=e.audio_id,rate=e.rate))
         self.send_error(404)
     def do_POST(self):
-        global paused
+        global paused,realtime
         if not self.valid() or self.headers.get('X-GBA')!='local':return self.send_error(403)
         try:
             n=int(self.headers['Content-Length'])
@@ -199,6 +212,11 @@ class Handler(BaseHTTPRequestHandler):
             a=json.loads(self.rfile.read(n))
             if a.get('op') in ('takeover','release') and a.get('source')=='human':interrupt.set()
             if a.get('op')=='pause':paused=True
+            if a.get('op')=='realtime':
+                if a.get('source')!='human' or type(a.get('value')) is not bool:
+                    raise ValueError('invalid realtime setting')
+                realtime=a['value']
+                return self.reply(dict(realtime=realtime))
             if a.get('op')=='shutdown':
                 with lock:
                     paused=True
@@ -210,7 +228,15 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(present(a.get('op','observe'),result))
         except Exception as err:self.reply(dict(error=str(err)),status=400)
 if __name__=='__main__':
-    server=ThreadingHTTPServer(('127.0.0.1',port),Handler)
+    if port==0:
+        try:
+            prior=int((ROOT/'data/port.txt').read_text('ascii'))
+            if 1024<=prior<=65535:port=prior
+        except (OSError,ValueError):pass
+    try:server=ThreadingHTTPServer(('127.0.0.1',port),Handler)
+    except OSError:
+        if os.getenv('GBA_PORT')!='0':raise
+        server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
     port=server.server_port
     host=f'127.0.0.1:{port}'
     path=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else ROOT/'data/game.gba'
@@ -230,6 +256,7 @@ if __name__=='__main__':
     record(dict(op='boot',profile=profile),state())
     history.append(dict(action={'op':'boot'},state=state()))
     (ROOT/'data/port.txt').write_text(str(port),'ascii')
+    threading.Thread(target=idle_frames,daemon=True).start()
     server.serve_forever()
     server.server_close()
 

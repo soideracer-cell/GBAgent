@@ -1,12 +1,14 @@
 # GBAgent
 
+> 旁观台顶部点击「指令模式」可切换为「实时运行」，再次点击恢复。实时模式下 Agent 思考时游戏按原速继续，点击音频可听声音。可能错过限时事件，操作前请重新观察。重启默认回到指令模式，优先复用上次端口。
+
 让 Agent 自己玩 GBA 游戏，你可以在浏览器里观战，随时接过手柄。
 
 **Windows x64 · 本地运行 · 命令行 / MCP · 自备游戏 ROM 和 Agent**
 
 [下载 Windows 便携包](https://github.com/soideracer-cell/GBAgent/releases/latest/download/GBAgent-Tools-x64.zip) · [给 Agent 的操作说明](AGENTS.md) · [参考项目与第三方许可](CREDITS.md)
 
-GBAgent 把 mGBA 模拟器连接到你的 Agent。平时用文字读取游戏状态，遇到特殊界面或想看看风景时可以主动截图。Agent 自己决定往哪走、和谁说话、培养哪些伙伴。游戏按指令推进，等 Agent 思考时画面会静止。
+GBAgent 把 mGBA 模拟器连接到你的 Agent。平时用文字读取游戏状态，遇到特殊界面或想看看风景时可以主动截图。Agent 自己决定往哪走、和谁说话、培养哪些伙伴。游戏按指令推进，默认在 Agent 思考时静止。
 
 > **长线游玩建议给 Agent 配备长期记忆插件。** 游戏存档能保留队伍和进度，但不会告诉新会话为什么要绕路、答应过谁什么事。插件可选，由玩家自行选择和授权。GBAgent 不附带模型、API 密钥或外部记忆服务。
 
