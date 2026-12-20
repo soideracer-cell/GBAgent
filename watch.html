@@ -2770,14 +2770,21 @@
 
   function renderDialogue(s) {
     const speaker = text(s.speaker, '').trim();
-    const last = text(s.last_text, '').trim();
+    const battle = s.battle || {};
+    const info = s.scene === 'clock' ? '时间 ' + text(s.time, '—')
+      : s.scene === 'naming' ? (s.kind === 'nickname' ? '昵称 ' : '名字 ') + text(s.name, '')
+      : s.prompt ? [s.prompt, s.time].filter(Boolean).join(' ')
+      : s.scene === 'field' ? '' : s.last_text || battle.phase;
+    const last = text(info, '').trim();
 
     dom.speakerValue.textContent = speaker || '对白';
     dom.dialogueText.textContent = last || '暂无对白。';
     dom.dialogueText.classList.toggle('is-empty', !last);
 
-    const options = asArray(s.options);
-    const cursorRaw = s.cursor;
+    const options = battle.phase === '招式'
+      ? asArray(battle.moves).map(m => text(m.name, '未知招式') + ' · PP ' + m.pp)
+      : asArray(battle.options || s.options);
+    const cursorRaw = battle.cursor ?? s.action_cursor ?? s.cursor;
     const cursor = toFiniteNumber(cursorRaw);
 
     clearNode(dom.optionsList);
@@ -2963,6 +2970,16 @@
     const value = a.value;
 
     switch (op) {
+      case 'talk':
+        return { label: '交谈', key: '' };
+      case 'advance':
+        return { label: '推进', key: '' };
+      case 'type_name':
+        return { label: '取名', key: text(a.target, '') };
+      case 'set_clock':
+        return { label: '调钟', key: text(a.target, '') };
+      case 'find_item':
+        return { label: '查找物品', key: text(a.target, '') };
       case 'press':
         return { label: '按键', key: KEY_GLYPH[key] || (key !== null && key !== undefined ? String(key) : '') };
       case 'takeover':
@@ -3036,7 +3053,10 @@
     }
     head.appendChild(make('span', 'event-time', clockTime()));
 
-    const summary = make('p', 'event-state', describeEventState(ev && ev.state));
+    const lines = asArray(ev && ev.dialogue);
+    const summary = make('p', 'event-state', lines.length
+      ? truncate(lines.join(' ').replace(/\s+/g, ' '), 112)
+      : describeEventState(ev && ev.state));
     body.append(head, summary);
     li.append(dot, body);
     return li;
@@ -3226,7 +3246,7 @@
 
     const events = asArray(raw.events);
     state.events = events;
-    state.latestState = getLatestState(events) || (raw.state && typeof raw.state === 'object' ? raw.state : null);
+    state.latestState = raw.state && typeof raw.state === 'object' ? raw.state : getLatestState(events);
 
     renderStatus();
     handleEvents(events);

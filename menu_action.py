@@ -1,0 +1,38 @@
+"""Select a named item only in a known vertical menu."""
+
+
+def select_option(initial, target, press, interrupted):
+    scene = initial.get('scene')
+    if scene=='battle':
+        from battle_actions import select_battle
+        return select_battle(initial, target, press, interrupted)
+    options = initial.get('options', [])
+    cursor_field = 'action_cursor' if scene=='party_actions' else 'cursor'
+    cursor = initial.get(cursor_field)
+    if scene not in ('menu', 'choice', 'pc', 'pc_items', 'party_actions') or not 1 <= len(options) <= 12:
+        raise ValueError('Open a supported vertical menu first')
+    if not isinstance(target, str) or not target or options.count(target) != 1:
+        raise ValueError('Expected one of: ' + ', '.join(options))
+    if type(cursor) is not int or not 0 <= cursor < len(options):
+        raise ValueError('Unknown cursor')
+    goal = options.index(target)
+    state = initial
+    moves = 0
+    while cursor != goal:
+        if interrupted():
+            return dict(state=state, moves=moves, stop='interrupted')
+        delta = 1 if cursor < goal else -1
+        state = press('DOWN' if delta > 0 else 'UP')
+        moves += 1
+        cursor += delta
+        if interrupted():
+            return dict(state=state, moves=moves, stop='interrupted')
+        if state.get('scene') != scene or state.get('options') != options:
+            return dict(state=state, moves=moves, stop='changed')
+        if state.get(cursor_field) != cursor:
+            return dict(state=state, moves=moves, stop='cursor_mismatch')
+    if interrupted():
+        return dict(state=state, moves=moves, stop='interrupted')
+    state = press('A')
+    stop = 'interrupted' if interrupted() else 'sent'
+    return dict(state=state, moves=moves, stop=stop)

@@ -1,6 +1,6 @@
 """EX+ DP runtime views. Offsets scoped to the ROM digest in adapter.py."""
 import struct,re
-from collections import deque
+from movement import route
 from emerald import chinese
 from engine import c
 def read(b,i,fmt='I'):
@@ -33,6 +33,21 @@ def view(e,r,s):
         s['party']=[m for i in range(n) if (m:=member(r,0x244ec+i*100))]
     from inventory import shopping
     if shopping(r,iw,s,tasks,cb):return
+    if cb==0x8134c9d:
+        from wall_clock import clock_view
+        s.update(clock_view(iw,r))
+        return
+    if cb==0x80e4f59:
+        from naming import keyboard
+        s.update(scene='special')
+        s.update(keyboard(r,iw))
+        return
+    if cb==0x8085e51 and 0x80b05f1 in tasks:
+        s.update(scene='encounter')
+        return
+    if cb in (0x80860c9,0x80860f5):
+        s.update(scene='battle_return')
+        return
     if cb==0x8038421:
         double=bool(read(r,0x22fec)&1)
         controls={0x8057589:'指令',0x8057bfd:'招式',0x8057825:'目标'}
@@ -45,11 +60,14 @@ def view(e,r,s):
         b=s['battle']=dict(player=team[slot],opponent=team[1],active=active,double=double,
                     moves=moves(e,r,0x24090+88*slot,0x240a8+88*slot),phase=phase)
         end=read(r,0x201b0)-0x2000000
-        if 0x22e2c<end<=0x22fec:
+        if 0x22e2c<end<=0x22fec and (r[0x201cb]==1 or r[end-1]==0xff):
             text=chinese(r[0x22e2c:end]).strip()
             if text:
-                s.update(last_text=text,printing=bool(r[0x201cc]))
-                if active is None and text.endswith('？'):
+                b['text_active']=r[0x201cb]==1
+                s.update(last_text=text,printing=b['text_active'] and r[0x201cc]==0)
+                if active is None and r[0x201cb]==1 and (r[0x201cc],r[end-1]) in ((2,0xfb),(3,0xfa)):
+                    b['page_wait']=True
+                if active is None and text.endswith(('？','?')):
                     b.update(phase='询问',prompt=text)
         if double:
             b['slots']=team
@@ -62,44 +80,114 @@ def view(e,r,s):
             b.update(target=target,target_is_ally=target in slots)
         return
     if 0x809fa35 in tasks:
+        # The start menu task survives while nested save prompts own input.
+        handler=read(iw,0x5df4)
+        if handler==0x809fe45 and read(r,0x3761c)==0x80a0109 and r[0x3cd92]<2:
+            s.update(scene='choice',text_box='choice',prompt='保存游戏进度',
+                     options=['是','否'],cursor=r[0x3cd92])
+            return
+        if handler!=0x809fac5:
+            s.update(scene='menu_transition')
+            return
         names=['图鉴','精灵','背包','导航','训练师','保存','设置','退出']
         s.update(scene='menu',cursor=r[0x3760e],options=[names[i] if i<len(names) else str(i) for i in r[0x37610:0x37610+min(12,r[0x3760f])]])
         return
     if cb==0x81b01b1:
         s.update(scene='party',cursor=r[0x3ced1])
-        if 0x81b3731 in tasks:s.update(scene='party_actions',action_cursor=r[0x3cd92],action_count=r[0x3cd94]+1,first_action='查看属性')
+        if 0x81b3731 in tasks:
+            count=r[0x3cd94]+1
+            s.update(scene='party_actions',action_cursor=r[0x3cd92],action_count=count)
+            # The first action is not necessarily Summary for a switch-in.
+            if n==1 and s['cursor']==0 and r[0x3cd92]<count:
+                options={(0,3):['概况','道具','取消'],(1,2):['概况','取消']}.get((r[0x3ced0],count))
+                if options:s.update(options=options,first_action=options[0])
         return
     if cb==0x81bfab5:
         s.update(scene='summary')
-        if read(r,16)==0x20244ec:
-            s.update(page=r[0x40d0],member=member(r,28),moves=moves(e,r,0x94,0x9c))
+        # The summary screen allocates at a different offset in battle.
+        base=read(r,0x3cec4)-0x2000000
+        if 0<=base<len(r)-0x40c0 and read(r,base)==0x20244ec:
+            s.update(page=r[base+0x40c0],member=member(r,base+12),
+                     moves=moves(e,r,base+0x84,base+0x8c))
         return
     if cb==0x81aad5d:
         s.update(scene='bag')
         return
     if cb==0x81341e1:
-        s.update(scene='starter',cursor=read(iw,0x5e08,'H'))
+        index=read(iw,0x5e08,'H')
+        if 0x8134401 in tasks and r[0x3cd92]<2:
+            s.update(scene='choice',prompt='确认初始精灵',starter_index=index,
+                     options=['是','否'],cursor=r[0x3cd92],text_box='choice')
+        else:
+            s.update(scene='starter',cursor=index,ready=0x813425d in tasks)
         return
     if cb not in (0x8085e5d,0x802f6b1):
         s.update(scene='special')
         return
     field='map' in s and 0x809d88d in tasks
     s['scene']='field' if field else 'intro_or_transition'
-    if 0x80e215d in tasks:s.update(scene='choice',options=['是','否'],cursor=r[0x3cd92])
+    if 0x80e215d in tasks:
+        # The yes/no task discards input during the opening delay.
+        task=next(i for i in range(0x5e00,0x6080,40) if iw[i+4]==1 and read(iw,i)==0x80e215d)
+        s.update(scene='choice',options=['是','否'],cursor=r[0x3cd92],ready=read(iw,task+12,'H')>=5)
     elif 0x8098155 in tasks:s['scene']='dialogue'
+    # A message task can finish while its window remains on screen.
+    if s['scene'] in ('field','dialogue','choice'):
+        s['text_box']={'choice':'choice','dialogue':'active'}.get(s['scene'],'unknown')
     end=read(r,0x201b0)-0x2000000
     if 0x21fc4<end<=0x223ac:
+        # EX+ DP printer: active byte, then state. Cross-check the consumed
+        # control byte so a stale cursor alone cannot authorize input.
+        active,phase=r[0x201cb:0x201cd]
+        if cb==0x802f6b1 and s['scene']=='intro_or_transition' and active==1:
+            s.update(scene='dialogue',text_box='active')
+        if s['scene']=='dialogue' and active==1 and (phase,r[end-1]) in ((2,0xfb),(3,0xfa)):
+            s['text_box']='page_wait'
+        # The script keeps the native callback address after returning to
+        # bytecode mode. Only mode 2 is actually waiting for a button.
+        if (s['scene']=='field' and iw[0xe41]==2
+                and read(iw,0xe44)==0x809ac99 and active==0 and r[end-1]==0xff):
+            s.update(scene='dialogue',text_box='end_wait')
         t=chinese(r[0x21fc4:end]).strip()
         if t and not t.startswith('[f9]'):
-            s.update(last_text=t[-320:],printing=bool(r[0x201cc]))
+            s.update(last_text=t[-320:],printing=r[0x201cb]==1 and r[0x201cc]==0)
             labels=list(re.finditer(r'(?:^|\n)([一-鿿a-zA-Z·？]{1,12})(?:：|\[f0\])',t))
             if labels:
                 tag=labels[-1]
                 s.update(speaker=tag[1],speaker_source='文本署名',last_text=t[tag.end():][-320:])
             elif t.startswith('（'):s.update(speaker=None,speaker_source='疑似内心独白')
             else:s.update(speaker=None,speaker_source='未署名')
+    if s['scene']=='field':
+        # Native callback addresses can remain stale after the script stops.
+        s['script_idle']=iw[0xe41]==0
     if field:
         s['facing']={1:'DOWN',2:'UP',3:'LEFT',4:'RIGHT'}.get(r[0x37368]&15)
+def grass_tiles(e,r):
+    # EX+ DP uses two 512-tile banks. Cache only metatile attributes,
+    # never read map contents beyond the local RAM window.
+    layout=read(r,0x37318)
+    if not 0x8000000<=layout<0xa000000:
+        return set()
+    cached=getattr(e,'terrain_cache',None)
+    if cached and cached[0]==layout:
+        return cached[1]
+    grass=set()
+    with e.path.open('rb') as f:
+        def rom(addr,size):
+            if not 0x8000000<=addr<=0xa000000-size:return b''
+            f.seek(addr-0x8000000)
+            return f.read(size)
+        banks=rom(layout+16,8)
+        if len(banks)!=8:return grass
+        for bank,tileset in enumerate(struct.unpack('<II',banks)):
+            ptr=rom(tileset+16,4)
+            if len(ptr)!=4:continue
+            attrs=rom(read(ptr,0),1024)
+            grass.update(bank*512+i for i,behavior in enumerate(attrs[::2]) if behavior==2)
+    e.terrain_cache=(layout,grass)
+    return grass
+
+
 def terrain(e,s):
     if s.get('scene') not in ('field','dialogue','choice'):raise ValueError('请在地图场景操作')
     r=c.string_at(e.ram,262144)
@@ -107,6 +195,7 @@ def terrain(e,s):
     p-=0x2000000
     if not (15<w<512 and 14<h<512 and 0<=p<=len(r)-2*w*h):raise ValueError('地图尚未就绪')
     x,y=s['x'],s['y']
+    grass=grass_tiles(e,r)
     actors={}
     for i in range(1,16):
         a=0x37350+i*36
@@ -123,27 +212,11 @@ def terrain(e,s):
             tile=read(r,p+2*((j+7)*w+i+7),'H')
             heights[-1].append(tile>>12)
             wall=tile&3072
-            line+='@' if (i,j)==(x,y) else 'N' if (i,j) in actors else '#' if wall else '.'
+            line+='@' if (i,j)==(x,y) else 'N' if (i,j) in actors else '#' if wall else 'G' if tile&1023 in grass else '.'
         rows.append(line)
-    return dict(heights=heights,exits=exits(e,dict(origin=[left,top],rows=rows)),origin=[left,top],rows=rows,legend='@自己 N人物或物体 #碰撞 .可能可走')
-def route(s,grid,target):
-    x,y=grid['origin'];rows=grid['rows']
-    q=deque([(s['x'],s['y'],[])]);seen=set()
-    while q:
-        i,j,path=q.popleft()
-        if (i,j)==target:return path
-        if (i,j) in seen:continue
-        seen.add((i,j))
-        for k,dx,dy in [('UP',0,-1),('DOWN',0,1),('LEFT',-1,0),('RIGHT',1,0)]:
-            a,b=i+dx,j+dy
-            if 0<=b-y<len(rows) and 0<=a-x<len(rows[b-y]) and rows[b-y][a-x]=='.':
-                h=grid.get('heights')
-                if h:
-                    u,v=h[j-y][i-x],h[b-y][a-x]
-                    if u!=v and u not in (0,15) and v not in (0,15):continue
-                q.append((a,b,path+[k]))
-    raise ValueError('局部区域无可达路径')
-
+    visible={pos:ident for pos,ident in actors.items()
+             if top<=pos[1]<top+len(rows) and left<=pos[0]<left+len(rows[pos[1]-top])}
+    return dict(actors=visible,objects=list(visible),heights=heights,exits=exits(e,dict(origin=[left,top],rows=rows)),origin=[left,top],rows=rows,legend='@自己 N人物或物体 #碰撞 .可能可走 G草丛')
 def exits(e,grid):
     """Only return warp tiles inside the observed rectangle, hiding destinations."""
     pointer=int.from_bytes(c.string_at(e.ram+0x3731c,4),'little')-0x8000000

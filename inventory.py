@@ -1,6 +1,9 @@
 from struct import unpack_from
 from emerald import chinese
 
+POCKETS = ('道具','精灵球','招式机器','树果','重要物品')
+
+
 def shopping(r,iw,s,tasks,cb):
     save,trainer=unpack_from('<II',iw,0x5d8c)
     save-=0x2000000
@@ -13,12 +16,30 @@ def shopping(r,iw,s,tasks,cb):
         s.update(scene='shop',options=['购买','出售','离开'],cursor=r[0x3cd92])
         return True
     bag=cb==0x81aad5d
-    if not bag and cb!=0x80dfd65:return False
+    pc = cb==0x8085e5d and 0x816c30d in tasks
+    if cb==0x8085e5d:
+        for task,scene,options in (
+                (0x816af99,'pc',['道具','邮箱','装饰','关闭']),
+                (0x816b249,'pc_items',['取出道具','存放道具','扔掉道具','取消'])):
+            if task in tasks:
+                s.update(scene=scene)
+                if r[0x3cd94]==3 and r[0x3cd92]<4:
+                    s.update(options=options,cursor=r[0x3cd92])
+                return True
+        if 0x816cb05 in tasks:
+            s.update(scene='pc_message')
+            return True
+    if not bag and not pc and cb!=0x80dfd65:return False
     s.update(scene='bag' if bag else 'shop_buy')
+    if pc:
+        task=next(i for i in range(0x5e00,0x6080,40) if iw[i+4]==1 and unpack_from('<I',iw,i)[0]==0x816c30d)
+        mode=unpack_from('<H',iw,task+14)[0]
+        s.update(scene={0:'pc_withdraw',1:'pc_discard'}.get(mode,'pc_list'))
     if bag:
         pocket=r[0x3ce5d]
         if pocket>=5:return True
-        s['pocket']=['道具','精灵球','招式机器','树果','重要物品'][pocket]
+        s['pocket']=POCKETS[pocket]
+        s['ready']=0x81abd29 in tasks
         base=save+[0x560,0x650,0x690,0x790,0x5d8][pocket]
     for off in range(0x5e00,0x6080,40):
         if not iw[off+4] or unpack_from('<I',iw,off)[0]!=0x81ae459:continue
@@ -34,14 +55,70 @@ def shopping(r,iw,s,tasks,cb):
             if bag and 0<=idx<64:
                 item_id,num=unpack_from('<HH',r,base+4*idx)
                 item.update(id=item_id,count=num^(mask&65535))
+            elif pc and 0<=idx<50:
+                item_id,num=unpack_from('<HH',r,save+0x498+4*idx)
+                item.update(id=item_id,count=num)
             elif idx>=0:item.update(id=idx)
             items.append(item)
         s.update(items=items,cursor=sum(unpack_from('<HH',iw,off+32)))
         break
-    if not bag:
+    if bag and 0x81acc79 in tasks:
+        s.update(scene='bag_actions',action_cursor=r[0x3cd92])
+        menu=unpack_from('<I',r,0x3ce54)[0]-0x2000000
+        if 0<=menu<=len(r)-0x829 and r[menu+0x824:menu+0x829]==bytes((0,3,1,4,4)):
+            s.update(options=['使用','给予','丢弃','取消'],columns=2)
+    if not bag and not pc:
         for offset in range(0x5e00,0x6080,40):
             if iw[offset+4] and unpack_from('<I',iw,offset)[0]==0x80e0d89:
                 s['quantity']=unpack_from('<H',iw,offset+10)[0]
         if 0x8121fdd in tasks:s.update(confirm=['是','否'],confirm_cursor=r[0x3cd92])
     return True
 
+
+
+def find_item(state, target, step, interrupted):
+    """Search visible bag lists with directional input only."""
+    if not isinstance(target,str) or not target.strip():
+        raise ValueError('Expected an exact item name')
+    elapsed = 0
+    visited = set()
+    def result(stop):
+        return dict(state=state, stop=stop, elapsed=elapsed)
+
+    while True:
+        if interrupted():
+            return result('interrupted')
+        if state.get('scene')!='bag' or not state.get('ready'):
+            return result('not_ready')
+        pocket = state.get('pocket')
+        items = state.get('items', [])
+        cursor = state.get('cursor')
+        if pocket not in POCKETS or type(cursor)!=int or not 0<=cursor<len(items):
+            return result('unknown_list')
+        matches = [i for i,item in enumerate(items) if item.get('name')==target and item.get('count',0)>0]
+        if len(matches)>1:
+            return result('ambiguous')
+        if matches:
+            if cursor==matches[0]:
+                return result('found')
+            delta = 1 if cursor<matches[0] else -1
+            key,frames = ('DOWN' if delta>0 else 'UP'), 9
+        else:
+            if pocket in visited:
+                return result('not_found')
+            visited.add(pocket)
+            key,frames = 'RIGHT', 36
+        if elapsed+frames>1080:
+            return result('limit')
+        for i in range(frames):
+            if interrupted():
+                return result('interrupted')
+            state=step(key if i==0 else '')
+            elapsed+=1
+            if state.get('scene')!='bag':
+                return result('changed')
+        if matches:
+            if state.get('pocket')!=pocket or state.get('items')!=items or state.get('cursor')!=cursor+delta:
+                return result('changed')
+        elif state.get('pocket')!=POCKETS[(POCKETS.index(pocket)+1)%len(POCKETS)]:
+            return result('changed')

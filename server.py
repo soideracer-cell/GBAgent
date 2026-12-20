@@ -12,6 +12,8 @@ lock=threading.RLock()
 speed=float(os.getenv('GBA_SPEED','1'))
 owner='agent'
 realtime=False
+live_state=None
+human_pause=False
 
 def idle_frames():
     # Keep the emulator serialized with commands. Never replay missed ticks.
@@ -21,6 +23,10 @@ def idle_frames():
             active=realtime and not paused and owner=='agent'
             if active:
                 e.step()
+                if e.frame%6==0:
+                    state()
+            elif live_state is not None and live_state.get('frame')!=e.frame:
+                state()
         now=time.perf_counter()
         deadline=max(now,deadline+1/60) if active else now+.05
         time.sleep(deadline-now)
@@ -38,16 +44,27 @@ def record(a,s):
         print(json.dumps(dict(time=time.time(),action=a,state=s),ensure_ascii=False),file=f)
 
 def state():
+    global live_state
     s=observe(e)
+    # Only the emulator thread reads RAM. HTTP observers can read the
+    # latest published snapshot without waiting for a long command.
+    live_state=s
     if s.get('scene') in ('field','dialogue','choice') and 'map' in s:
         point=(s['map'],s['x'],s['y'])
         if point not in seen:
             seen.add(point)
             with (folder/'map.jsonl').open('a') as f:print(json.dumps(point),file=f)
     return s
+def tick(key):
+    start=time.monotonic()
+    e.step(key)
+    if speed:time.sleep(max(0,1/(60*speed)-(time.monotonic()-start)))
+
 def action(a):
-    global paused,owner,speed
+    global paused,owner,speed,human_pause
     op=a.get('op','observe')
+    if a.get('avoid_grass') and op not in ('walk','plan','approach','talk'):
+        raise ValueError('avoid_grass is only available for local movement')
     with lock:
         if op in ('takeover','release','speed'):
             if a.get('source')!='human':raise ValueError('需要观战端操作')
@@ -58,12 +75,86 @@ def action(a):
                 owner='human' if op=='takeover' else 'agent'
                 interrupt.clear()
             return dict(owner=owner,speed=speed)
-        if op in ('press','timeline','walk','load','resume') and a.get('source','agent')!=owner:
+        if op in ('press','timeline','walk','approach','navigate','load','talk','advance','select','type_name','set_clock','find_item') and a.get('source','agent')!=owner:
             raise ValueError('控制权属于 '+owner)
-        if op=='pause':paused=True
-        elif op=='resume':paused=False
+        if op=='pause':
+            paused=True
+            human_pause=human_pause or a.get('source')=='human'
+        elif op=='resume':
+            if a.get('source')!='human' and (human_pause or owner=='human'):
+                raise ValueError('请等待观战端恢复运行')
+            paused=human_pause=False
         elif op=='inspect':
             return state()|dict(paused=paused)
+        elif op in ('talk','advance','type_name','set_clock','find_item'):
+            from dialogue import converse
+            if paused:raise ValueError('paused')
+            def step(key):
+                tick(key)
+                return state()
+            def interrupted():
+                return paused or interrupt.is_set()
+            if op=='find_item':
+                from inventory import find_item
+                result=find_item(state(),a.get('target'),step,interrupted)
+            elif op=='set_clock':
+                from wall_clock import set_clock
+                result=set_clock(state(),a.get('target'),step,interrupted)
+            elif op=='type_name':
+                from naming import type_name
+                result=type_name(state(),a.get('target'),step,interrupted)
+            else:
+                initial=state()
+                walked=0
+                if op=='talk' and ('x' in a or 'y' in a):
+                    target=(a.get('x'),a.get('y'))
+                    if not all(type(v) is int for v in target):
+                        raise ValueError('talk requires both x and y')
+                    if initial.get('scene')!='field' or target not in terrain(e,initial)['actors']:
+                        return dict(state=initial,stop='no_target',elapsed=0,turns=0,dialogue=[])
+                    approach=action(dict(a,op='approach'))
+                    initial=approach['state']
+                    walked=len(approach['attempted'])
+                    if not approach['reached']:
+                        return dict(state=initial,stop=approach['stop'],steps=walked,
+                                    elapsed=0,turns=0,dialogue=[])
+                previous=history[-1] if history else {}
+                resumed=(initial.get('scene')=='dialogue' and bool(previous.get('dialogue'))
+                         and previous.get('state')==initial)
+                result=converse(op,initial,step,interrupted,resumed=resumed)
+                if walked:result['steps']=walked
+            if result['elapsed']:
+                e.save(folder/'auto.state')
+                extra={'dialogue':result['dialogue']} if 'dialogue' in result else {}
+                event=dict(action=a,state=result['state'],**extra)
+                record(a|extra,result['state'])
+                history.append(event)
+                del history[:-12]
+            return result
+        elif op=='select':
+            from menu_action import select_option
+            if paused:raise ValueError('paused')
+            initial=state()
+            if initial.get('scene')=='choice' and initial.get('ready') is False:
+                initial=action(dict(op='press',source=a.get('source','agent'),key='',frames=6,rest=0))
+                if initial.get('scene')!='choice' or not initial.get('ready'):
+                    return dict(state=initial,moves=0,stop='not_ready')
+            def press_option(key):
+                rest=8
+                if key=='A':
+                    rest=65 if initial['scene'] in ('menu','party_actions') else 24
+                return action(dict(op='press',source=a.get('source','agent'),
+                                   key=key,frames=1,rest=rest))
+            result=select_option(initial,a.get('target'),press_option,
+                                 lambda: paused or interrupt.is_set())
+            battle=initial.get('battle',{})
+            if (result['stop']=='sent' and initial.get('scene')=='battle'
+                    and (a.get('target')=='逃跑' or a.get('target') not in battle.get('options',[]))
+                    and result['state'].get('battle',{}).get('phase')=='等待或战斗文本'
+                    and not paused and not interrupt.is_set()):
+                advanced=action(dict(op='advance',source=a.get('source','agent')))
+                result.update(advanced)
+            return result
         elif op=='sequence':
             buttons=sequence(a.get('buttons'))
             before=state()
@@ -85,47 +176,55 @@ def action(a):
                 elif any(before.get(j)!=after.get(j) for j in ('scene','map','last_text')):reason='event'
                 elif after.get('battle',{}).get('phase')!=before.get('battle',{}).get('phase'):reason='event'
                 elif moving and (before.get('x'),before.get('y'))==(after.get('x'),after.get('y')):reason='blocked'
+                elif before.get('scene')=='field' and 'A' in k.split() and done<len(buttons):
+                    # Identical NPC text can leave both scene and last_text unchanged.
+                    reason='decision'
                 before=after
                 if reason!='complete':break
             return dict(state=before,done=done,stop=reason)
         elif op=='atlas':
             from atlas import atlas
             s=state()
+            if a.get('target')=='reachable':
+                if 'map' not in s:raise ValueError('No current map')
+                return atlas(folder,s['map'],position=(s['x'],s['y']),precise=True)
             return atlas(folder,s.get('map'),a.get('target'),(s.get('x'),s.get('y')))
         elif op=='memory':
             from adventure import recall
             return recall(folder,a.get('category'),a.get('note'))
-        elif op in ('look','plan','walk'):
+        elif op in ('look','plan','walk','approach','navigate'):
             s=state()
             grid=terrain(e,s)
             if op=='look':return dict(state=s,grid=grid)
-            target=(int(a['x']),int(a['y']))
-            path=route(s,grid,target)
-            if op=='plan':return dict(path=path,grid=grid)
+            if op!='navigate':
+                target=(int(a['x']),int(a['y']))
+                avoid=a.get('avoid_grass',False)
+                if type(avoid) is not bool:raise ValueError('avoid_grass must be boolean')
+                if op=='plan':return dict(path=route(s,grid,target,avoid_grass=avoid),grid=grid)
             if s['scene']!='field':raise ValueError('请先结束对话')
-            done=[]
-            for k in path[:12]:
-                if paused or interrupt.is_set():break
-                dx,dy={'LEFT':(-1,0),'RIGHT':(1,0),'UP':(0,-1),'DOWN':(0,1)}[k]
-                before=s
-                s=action(dict(op='press',key=k,source=a.get('source','agent'),frames=11,rest=18))
-                done.append(k)
-                if s.get('scene')!='field' or s.get('map')!=before['map'] or (s.get('x'),s.get('y'))!=(before['x']+dx,before['y']+dy):break
-                if s.get('last_text')!=before.get('last_text'):break
-            return dict(state=s,attempted=done,reached=s.get('map')==before['map'] and (s.get('x'),s.get('y'))==target if done else not path)
+            from movement import travel
+            def move(key,frames,rest):
+                return action(dict(op='press',key=key,source=a.get('source','agent'),frames=frames,rest=rest))
+            if op=='navigate':
+                from navigation import navigate
+                return navigate(folder,seen,s,a.get('target'),lambda v:terrain(e,v),move,
+                                lambda:paused or interrupt.is_set())
+            return travel(s,grid,target,op=='approach',lambda v:terrain(e,v),move,
+                          lambda:paused or interrupt.is_set(),avoid_grass=avoid)
         elif op in ('press','timeline'):
             if paused:raise ValueError('paused')
             steps=segments(a)
-            prior=observe(e).get('last_text')
+            start_state=observe(e)
+            prior=start_state.get('last_text')
+            if op=='press' and a.get('key') in DIRECTIONS and start_state.get('scene')=='field':
+                a=dict(a,depart=[start_state[k] for k in ('map','x','y','frame')])
             elapsed=0
             for key,duration in steps:
                 for _ in range(duration):
                     if paused or interrupt.is_set():break
-                    start=time.monotonic()
-                    e.step(key)
+                    tick(key)
                     elapsed+=1
                     if elapsed%8==1:state()
-                    if speed:time.sleep(max(0,1/(60*speed)-(time.monotonic()-start)))
                 if paused or interrupt.is_set():break
             e.save(folder/'auto.state')
         elif op=='screenshot':
@@ -201,7 +300,7 @@ class Handler(BaseHTTPRequestHandler):
             if e.image:e.image.save(buf,'PNG')
             return self.reply(buf.getvalue(),'image/png')
         if self.path=='/status':
-            return self.reply(dict(frame=e.frame,realtime=realtime,paused=paused,events=history[:],visited=len(seen),profile=profile,speed=speed,owner=owner,audio=e.audio_id,rate=e.rate))
+            return self.reply(dict(frame=e.frame,realtime=realtime,paused=paused,state=live_state,events=history[:],visited=len(seen),profile=profile,speed=speed,owner=owner,audio=e.audio_id,rate=e.rate))
         self.send_error(404)
     def do_POST(self):
         global paused,realtime

@@ -15,13 +15,16 @@ def compact(state,detail=False):
     out={'scene':scene}
     if state.get('paused'):out['paused']=True
     if detail:out.update(pick(state,'frame profile'))
-    if scene in ('field','dialogue','choice'):
-        out.update(pick(state,'map x y facing'))
+    if scene in ('field','dialogue','choice','encounter'):
+        out.update(pick(state,'map x y facing text_box'))
     if state.get('new_text') or (scene!='field' and state.get('last_text')):
         out.update(pick(state,'speaker last_text printing'))
         if detail:out.update(pick(state,'speaker_source'))
-    out.update(pick(state,'cursor options action_cursor action_count first_action page confirm confirm_cursor quantity pocket'))
-    if scene in ('shop','shop_buy','bag'):out.update(pick(state,'money'))
+    out.update(pick(state,'cursor options prompt starter_index action_cursor action_count first_action page confirm confirm_cursor quantity pocket'))
+    if scene in ('clock','choice','bag','bag_actions','starter'):out.update(pick(state,'time ready'))
+    if scene=='naming':out.update(pick(state,'kind name capacity ready'))
+    if scene=='bag_actions':out.update(pick(state,'columns'))
+    if scene in ('shop','shop_buy','bag','bag_actions'):out.update(pick(state,'money'))
     if 'items' in state:
         items=state['items']
         i=max(0,state.get('cursor',0)-2) if not detail and len(items)>7 else 0
@@ -32,13 +35,13 @@ def compact(state,detail=False):
     if scene=='summary':out.update(pick(state,'member moves'))
     if 'battle' in state:
         b=state['battle']
-        v=pick(b,'phase options cursor target target_is_ally')
+        v=pick(b,'phase options cursor target target_is_ally page_wait')
         if b.get('slots'):
             v.update(pick(b,'double active allies opponents'))
             v['slots']=[pick(m,'name level hp max_hp') if i in b.get('allies',[0,2]) else enemy(m)
                         for i,m in enumerate(b['slots'])]
         v.update(player=pick(b['player'],'name level hp max_hp'),opponent=enemy(b['opponent']))
-        if detail or b.get('phase')=='招式':v.update(pick(b,'moves'))
+        if detail or b.get('phase') in ('指令','招式'):v.update(pick(b,'moves'))
         out['battle']=v
     return out
 
@@ -46,7 +49,17 @@ def present(op,result):
     if op=='plan':return {'path':result['path']}
     if op=='look':
         g=result['grid']
-        return dict(state=compact(result['state']),grid=pick(g,'origin rows legend exits'))
-    if 'state' in result:return {**result,'state':compact(result['state'])}
+        return dict(state=compact(result['state']),grid=pick(g,'origin rows legend exits objects'))
+    if 'state' in result:
+        view=compact(result['state'])
+        if op in ('advance','talk') and result.get('dialogue'):
+            last=view.get('last_text')
+            speaker=view.get('speaker')
+            line=f'{speaker}：{last}' if speaker else last
+            duplicate=line and result['dialogue'][-1]==line
+            if view.get('scene')=='dialogue' or duplicate:
+                view.pop('last_text',None)
+                view.pop('speaker',None)
+        return {**result,'state':view}
     if 'frame' in result:return compact(result,op=='inspect')
     return result

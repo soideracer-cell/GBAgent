@@ -5,8 +5,8 @@ def call(**data):
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req,timeout=40) as r:return json.load(r)
     except urllib.error.HTTPError as err:raise ValueError(json.load(err)['error'])
 def mcp():
-    ops='observe inspect sequence press timeline journal memory map atlas look plan walk save load screenshot pause resume'.split()
-    fields=dict(category='string',target='string',x='integer',y='integer',key='string',frames='integer',rest='integer',slot='integer',note='string')
+    ops='observe inspect talk advance select type_name set_clock find_item sequence press timeline journal memory map atlas navigate look plan walk approach save load screenshot pause resume'.split()
+    fields=dict(avoid_grass='boolean',category='string',target='string',x='integer',y='integer',key='string',frames='integer',rest='integer',slot='integer',note='string')
     schema={'type':'object','required':['op'],'properties':{'op':{'type':'string','enum':ops},**{k:{'type':v} for k,v in fields.items()}}}
     schema['properties']['buttons']=dict(type='array',items=dict(type='string'),minItems=1,maxItems=12)
     schema['properties']['steps']=dict(type='array',items=dict(type='string'),minItems=1,maxItems=64)
@@ -16,7 +16,18 @@ def mcp():
         reply=dict(jsonrpc='2.0',id=msg['id'])
         method=msg['method'];args=msg.get('params',{})
         if method=='initialize':reply['result']=dict(protocolVersion='2024-11-05',capabilities={'tools':{}},serverInfo=dict(name='gbagent',version='0.1.0'))
-        elif method=='tools/list':reply['result']={'tools':[dict(name='gba',description='GBA. observe compact current scene. inspect current screen details. sequence buttons uppercase list up to 12, WAIT allowed; stops at events. screenshot returns PNG. look for terrain. plan or walk with absolute x,y in local grid. map for travel history. atlas with optional target map ID for observed directed legs; approach points are approximate. press key A B L R START SELECT UP DOWN LEFT RIGHT or empty wait, frames 1-900 rest 0-300. Chords e.g. B+RIGHT. timeline steps e.g. B+RIGHT:20 B+UP:12 WAIT:1. Exact frames, no gaps or event guards, max 1200 frames. journal note optional. memory reads highlights, add note with category fact, hypothesis, guide, task, training or failure. save/load slot 1-99.',inputSchema=schema)]}
+        elif method=='tools/list':
+            description=(
+                'GBA. observe state; inspect details; screenshot PNG. look terrain. '
+                'Absolute x,y: plan/walk/approach (optional avoid_grass); talk x,y approaches then interacts, omit both if facing. '
+                'advance dialogue/encounter/battle; check stop, dialogue, state. '
+                'target: select exact listed menu option, single battle command or move (moves/escape wait for decision); '
+                'find_item exact bag name, type_name ASCII alphanumeric, set_clock HH:MM (all three leave confirmation); '
+                'navigate visited map ID; atlas reachable or map ID, omit for all links. map footprints. '
+                'press key e.g. A or B+RIGHT, frames 1-900 rest 0-300. sequence buttons up to 12 stops on events. '
+                'timeline steps e.g. UP:12 WAIT:1 unguarded, max 1200 frames. '
+                'save/load slot 1-99. journal or memory read; append note, memory category fact/hypothesis/guide/task/training/failure.')
+            reply['result']={'tools':[dict(name='gba',description=description,inputSchema=schema)]}
         elif method=='tools/call':
             try:
                 if args['name']!='gba':raise ValueError('tool')
@@ -39,14 +50,20 @@ if __name__=='__main__':
     else:
         op,*a=sys.argv[1:] or ['observe']
         opts={}
-        if op=='press':opts=dict(zip(('key','frames','rest'),a))
+        if op=='talk' and a:
+            if len(a)!=2:sys.exit('talk [x y]')
+            opts=dict(x=int(a[0]),y=int(a[1]))
+        elif op=='press':opts=dict(zip(('key','frames','rest'),a))
         elif op=='timeline':opts=dict(steps=a)
+        elif op in ('select','type_name','set_clock','find_item'):opts=dict(target=' '.join(a))
         elif op=='sequence':opts=dict(buttons=[k.upper() for k in a])
         elif op=='memory' and a:opts=dict(category=a[0],note=' '.join(a[1:]))
-        elif op=='atlas' and a:opts=dict(target=a[0])
-        elif op in ('walk','plan'):opts=dict(x=int(a[0]),y=int(a[1]))
+        elif op in ('atlas','navigate') and a:opts=dict(target=a[0])
+        elif op in ('walk','plan','approach'):
+            if len(a)<2 or a[2:] not in ([],['--avoid-grass']):sys.exit(op+' x y [--avoid-grass]')
+            opts=dict(x=int(a[0]),y=int(a[1]),avoid_grass=len(a)==3)
         elif op=='journal' and a:opts=dict(note=' '.join(a))
         elif op in ('save','load') and a:opts=dict(slot=a[0])
-        print(json.dumps(call(op=op,**opts),ensure_ascii=False))
+        print(json.dumps(call(op=op,**opts),ensure_ascii=False,separators=(",",":")))
 
 
