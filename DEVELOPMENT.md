@@ -11,6 +11,7 @@
 
 ## 当前本地开发进度
 
+- team_actions.py 接入 switch、give_item、take_item、use_item、reorder。只发送明确选择，sent 不代表效果已生效。隔离实机覆盖单成员队伍、打开给予背包、尝试拿出、无替补、无药停手。多人换上、换位、实际给药、投球、持有物变更仅模拟菜单测试，待有合适的独立存档再验。用药目前限制常用药品和已识别树果，特殊菜单请手动处理。
 - 已接入 CLI/MCP 的 talk（可选物体坐标）、advance、select、type_name、set_clock、approach、navigate、atlas reachable、find_item。适配范围和指令见 AGENTS.md。所有新增 .py 模块都要随包分发。
 - 单元测试运行 python -m unittest。实机测试在 work/probe 独立副本内，里面有私有测试状态和脚本，勿分发。脚本使用副本内的模块，复测前同步源码。
 - 开发副本位于 dev/agent-tools。公开下载链接指向既有发布包，当前新增功能仅在本地源码与隔离副本验证。

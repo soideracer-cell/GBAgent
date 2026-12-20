@@ -39,6 +39,7 @@ def shopping(r,iw,s,tasks,cb):
         pocket=r[0x3ce5d]
         if pocket>=5:return True
         s['pocket']=POCKETS[pocket]
+        s['bag_mode']=r[0x3ce5c]
         s['ready']=0x81abd29 in tasks
         base=save+[0x560,0x650,0x690,0x790,0x5d8][pocket]
     for off in range(0x5e00,0x6080,40):
@@ -62,11 +63,17 @@ def shopping(r,iw,s,tasks,cb):
             items.append(item)
         s.update(items=items,cursor=sum(unpack_from('<HH',iw,off+32)))
         break
-    if bag and 0x81acc79 in tasks:
+    if bag and tasks.intersection((0x81acc79,0x81acc05)):
         s.update(scene='bag_actions',action_cursor=r[0x3cd92])
         menu=unpack_from('<I',r,0x3ce54)[0]-0x2000000
         if 0<=menu<=len(r)-0x829 and r[menu+0x824:menu+0x829]==bytes((0,3,1,4,4)):
             s.update(options=['使用','给予','丢弃','取消'],columns=2)
+        elif (0<=menu<=len(r)-0x82b and s.get('pocket')=='树果'
+              and r[menu+0x824:menu+0x82a]==bytes((9,14,0,3,1,4))):
+            s.update(options=['查看标签',None,'使用','给予','丢弃','取消'],columns=2)
+        elif (0<=menu<=len(r)-0x829 and s.get('bag_mode')==1
+              and r[menu+0x824:menu+0x826]==bytes((5,4)) and r[0x3cd94]==1):
+            s.update(options=['使用','取消'],columns=1)
     if not bag and not pc:
         for offset in range(0x5e00,0x6080,40):
             if iw[offset+4] and unpack_from('<I',iw,offset)[0]==0x80e0d89:

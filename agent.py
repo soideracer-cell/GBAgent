@@ -5,8 +5,8 @@ def call(**data):
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req,timeout=40) as r:return json.load(r)
     except urllib.error.HTTPError as err:raise ValueError(json.load(err)['error'])
 def mcp():
-    ops='observe inspect talk advance select type_name set_clock find_item sequence press timeline journal memory map atlas navigate look plan walk approach save load screenshot pause resume'.split()
-    fields=dict(avoid_grass='boolean',category='string',target='string',x='integer',y='integer',key='string',frames='integer',rest='integer',slot='integer',note='string')
+    ops='observe inspect talk advance select type_name set_clock find_item switch use_item give_item take_item reorder sequence press timeline journal memory map atlas navigate look plan walk approach save load screenshot pause resume'.split()
+    fields=dict(avoid_grass='boolean',member='string',category='string',target='string',x='integer',y='integer',key='string',frames='integer',rest='integer',slot='integer',note='string')
     schema={'type':'object','required':['op'],'properties':{'op':{'type':'string','enum':ops},**{k:{'type':v} for k,v in fields.items()}}}
     schema['properties']['buttons']=dict(type='array',items=dict(type='string'),minItems=1,maxItems=12)
     schema['properties']['steps']=dict(type='array',items=dict(type='string'),minItems=1,maxItems=64)
@@ -23,6 +23,7 @@ def mcp():
                 'advance intro_animation/dialogue/encounter/battle; check stop, dialogue, state. '
                 'target: select exact listed menu option, single battle command or move (moves/escape wait for decision); '
                 'find_item exact bag name, type_name ASCII alphanumeric, set_clock HH:MM (all three leave confirmation); '
+                'switch/take_item: member (unique name or #1-#6); give_item/use_item: target item and member (omit for balls); reorder: member and destination member in target. '
                 'navigate visited map ID; atlas reachable or map ID, omit for all links. map footprints. '
                 'press key e.g. A or B+RIGHT, frames 1-900 rest 0-300. sequence buttons up to 12 stops on events. '
                 'timeline steps e.g. UP:12 WAIT:1 unguarded, max 1200 frames. '
@@ -56,6 +57,12 @@ if __name__=='__main__':
         elif op=='press':opts=dict(zip(('key','frames','rest'),a))
         elif op=='timeline':opts=dict(steps=a)
         elif op in ('select','type_name','set_clock','find_item'):opts=dict(target=' '.join(a))
+        elif op in ('switch','take_item','use_item','give_item','reorder'):
+            if op in ('switch','take_item') and len(a)==1:opts=dict(member=a[0])
+            elif op=='reorder' and len(a)==2:opts=dict(member=a[0],target=a[1])
+            elif op in ('use_item','give_item') and len(a)==2:opts=dict(target=a[0],member=a[1])
+            elif op=='use_item' and len(a)==1:opts=dict(target=a[0])
+            else:sys.exit('switch/take_item MEMBER | give_item ITEM MEMBER | use_item ITEM [MEMBER] | reorder MEMBER DEST')
         elif op=='sequence':opts=dict(buttons=[k.upper() for k in a])
         elif op=='memory' and a:opts=dict(category=a[0],note=' '.join(a[1:]))
         elif op in ('atlas','navigate') and a:opts=dict(target=a[0])

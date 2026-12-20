@@ -60,6 +60,8 @@ def tick(key):
     e.step(key)
     if speed:time.sleep(max(0,1/(60*speed)-(time.monotonic()-start)))
 
+TEAM_OPS=('switch','use_item','give_item','take_item','reorder')
+
 def action(a):
     global paused,owner,speed,human_pause
     op=a.get('op','observe')
@@ -75,7 +77,7 @@ def action(a):
                 owner='human' if op=='takeover' else 'agent'
                 interrupt.clear()
             return dict(owner=owner,speed=speed)
-        if op in ('press','timeline','walk','approach','navigate','load','talk','advance','select','type_name','set_clock','find_item') and a.get('source','agent')!=owner:
+        if op in ('press','timeline','walk','approach','navigate','load','talk','advance','select','type_name','set_clock','find_item',*TEAM_OPS) and a.get('source','agent')!=owner:
             raise ValueError('控制权属于 '+owner)
         if op=='pause':
             paused=True
@@ -86,7 +88,7 @@ def action(a):
             paused=human_pause=False
         elif op=='inspect':
             return state()|dict(paused=paused)
-        elif op in ('talk','advance','type_name','set_clock','find_item'):
+        elif op in ('talk','advance','type_name','set_clock','find_item',*TEAM_OPS):
             from dialogue import converse
             if paused:raise ValueError('paused')
             def step(key):
@@ -94,7 +96,10 @@ def action(a):
                 return state()
             def interrupted():
                 return paused or interrupt.is_set()
-            if op=='find_item':
+            if op in TEAM_OPS:
+                from team_actions import perform
+                result=perform(state(),op,a.get('target'),a.get('member'),step,interrupted)
+            elif op=='find_item':
                 from inventory import find_item
                 result=find_item(state(),a.get('target'),step,interrupted)
             elif op=='set_clock':

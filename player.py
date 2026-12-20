@@ -31,6 +31,7 @@ def view(e,r,s):
     n=r[0x244e9]
     if 0<n<=6:
         s['party']=[m for i in range(n) if (m:=member(r,0x244ec+i*100))]
+    if len(s.get('party',[]))!=n:s.pop('party',None)
     from inventory import shopping
     if shopping(r,iw,s,tasks,cb):return
     if cb==0x8134c9d:
@@ -93,14 +94,19 @@ def view(e,r,s):
         s.update(scene='menu',cursor=r[0x3760e],options=[names[i] if i<len(names) else str(i) for i in r[0x37610:0x37610+min(12,r[0x3760f])]])
         return
     if cb==0x81b01b1:
-        s.update(scene='party',cursor=r[0x3ced1])
+        s.update(scene='party',cursor=r[0x3ced1],party_mode=r[0x3ced0],ready=0x81b1371 in tasks)
         if 0x81b3731 in tasks:
             count=r[0x3cd94]+1
             s.update(scene='party_actions',action_cursor=r[0x3cd92],action_count=count)
-            # The first action is not necessarily Summary for a switch-in.
-            if n==1 and s['cursor']==0 and r[0x3cd92]<count:
-                options={(0,3):['概况','道具','取消'],(1,2):['概况','取消']}.get((r[0x3ced0],count))
-                if options:s.update(options=options,first_action=options[0])
+            # Runtime action IDs index the party menu text table. Field moves
+            # may precede the normal entries, so keep their original positions.
+            base=read(r,0x3cec4)-0x2000000
+            if 0<=base<len(r)-24 and 1<=count<=8 and r[base+23]==count and r[0x3cd92]<count:
+                labels=['概况','换位','取消','道具','给予','拿出','邮件','拿出邮件','阅读','取消','换上','换上']
+                ids=r[base+15:base+15+count]
+                options=[labels[i] if i<len(labels) else None for i in ids]
+                if all(options):s.update(options=options,first_action=options[0])
+                else:s['party_options']=options
         return
     if cb==0x81bfab5:
         s.update(scene='summary')

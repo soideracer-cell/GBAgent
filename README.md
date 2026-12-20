@@ -52,6 +52,7 @@ GBAgent 把 mGBA 模拟器连接到你的 Agent。平时用文字读取游戏状
 - look 的 objects 列出附近人物或物体的绝对坐标。用 `.\gba.cmd approach 9 6` 或 MCP `{"op":"approach","x":9,"y":6}` 走到目标旁并面向它，确认 reached 后自行决定是否 talk。walk 和 approach 每次最多 12 步，避开非目标出口；target_moved 表示目标移动，重新 look。
 - 已从 look 的 objects 选好目标时，可直接 `.\gba.cmd talk 9 6`（MCP 用 x、y），自动接近并交互一次。no_target 或 target_moved 时重新 look。选择框问题可能已在 dialogue 里，按 options 决定。用 `.\gba.cmd atlas reachable`（MCP 用 target=reachable）只看有往返或单向去程记录的可达地图编号。
 - 跨地图返回已去过的地方，用 `.\gba.cmd navigate 1.1` 或 MCP `{"op":"navigate","target":"1.1"}`。地图编号取自自己的探索记录。每次最多 24 步、3 次切图。limit 时检查状态后可续走；no_route 表示缺少可靠路线，旧记录或长按经过的出口可能需重新走一次。遇敌、剧情或路线异常时停下。
+- 单打指令页用 `switch 拉鲁拉丝`、`use_item 疗伤药 小火猴`、`use_item 精灵球`。地图上可用常用药、`give_item 奇迹果 小火猴`、`take_item 小火猴`、`reorder 小火猴 拉鲁拉丝`（交换位置）。成员同名时用带引号的 "#2"（第 2 位）。MCP 用 member 指定成员，target 指定物品或交换对象。sent 只表示已按确认，遇到替换、招式选择或提示请先核对，必要时截图。
 - 背包列表打开时用 `.\gba.cmd find_item 疗伤药`，MCP 参数 target 使用完整物品名。自动翻分类，found 表示已定位，不会确认。按 A 后看 bag_actions 的 action_cursor 和 options；未识别选项时先截图。卧室电脑 pc、pc_items 支持 select。pc_withdraw 是取出列表，pc_discard 是丢弃列表，核对界面后再手动操作。
 - 单打由玩家决定行动。等待战斗动画用 advance；在指令或招式阶段可直接 `.\gba.cmd select 利爪`（MCP 用 target），按名称使出一次招式并等到下一次决策或上限。先读返回，不要重复提交。双打、目标和未知询问请自行操作。队伍操作菜单 party_actions 仅在返回 options 时支持 select。
 - look 中 G 表示已识别的草丛。plan、walk、approach 可加 `--avoid-grass`（MCP 用 `avoid_grass:true`），没有绕行路径就停止，不保证其他地形不会遇敌。encounter 是遇敌转场，advance 等到战斗指令；战斗结束后重新查看位置，不自动续走。
