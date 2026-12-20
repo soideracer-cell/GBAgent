@@ -1,0 +1,52 @@
+"""Only expose information relevant to the current screen."""
+def pick(obj, names):
+    return {k:obj[k] for k in names.split() if k in obj}
+
+def enemy(mon):
+    out=pick(mon,'name level')
+    total,hp=mon.get('max_hp',0),mon.get('hp')
+    if total and hp is not None:
+        # Never report fainted or full while the bar is partial.
+        out['hp_pct']=0 if hp<=0 else 100 if hp>=total else max(1,min(99,round(100*hp/total)))
+    return out
+
+def compact(state,detail=False):
+    scene=state.get('scene','unknown')
+    out={'scene':scene}
+    if state.get('paused'):out['paused']=True
+    if detail:out.update(pick(state,'frame profile'))
+    if scene in ('field','dialogue','choice'):
+        out.update(pick(state,'map x y facing'))
+    if state.get('new_text') or (scene!='field' and state.get('last_text')):
+        out.update(pick(state,'speaker last_text printing'))
+        if detail:out.update(pick(state,'speaker_source'))
+    out.update(pick(state,'cursor options action_cursor action_count first_action page confirm confirm_cursor quantity pocket'))
+    if scene in ('shop','shop_buy','bag'):out.update(pick(state,'money'))
+    if 'items' in state:
+        items=state['items']
+        i=max(0,state.get('cursor',0)-2) if not detail and len(items)>7 else 0
+        out['items']=items if detail else [pick(item,'name count') for item in items[i:i+7]]
+        if len(items)>len(out['items']):out.update(offset=i,total=len(items))
+    if scene in ('party','party_actions'):
+        out['party']=[pick(m,'name level hp max_hp status_bits') for m in state.get('party',[])]
+    if scene=='summary':out.update(pick(state,'member moves'))
+    if 'battle' in state:
+        b=state['battle']
+        v=pick(b,'phase options cursor target target_is_ally')
+        if b.get('slots'):
+            v.update(pick(b,'double active allies opponents'))
+            v['slots']=[pick(m,'name level hp max_hp') if i in b.get('allies',[0,2]) else enemy(m)
+                        for i,m in enumerate(b['slots'])]
+        v.update(player=pick(b['player'],'name level hp max_hp'),opponent=enemy(b['opponent']))
+        if detail or b.get('phase')=='招式':v.update(pick(b,'moves'))
+        out['battle']=v
+    return out
+
+def present(op,result):
+    if op=='plan':return {'path':result['path']}
+    if op=='look':
+        g=result['grid']
+        return dict(state=compact(result['state']),grid=pick(g,'origin rows legend exits'))
+    if 'state' in result:return {**result,'state':compact(result['state'])}
+    if 'frame' in result:return compact(result,op=='inspect')
+    return result
