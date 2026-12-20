@@ -39,6 +39,10 @@ def start():
 def main():
     args=sys.argv[1:]
     op=args[0] if args else 'open'
+    if op in ('help','-h','--help') or '--help' in args:
+        from agent import HELP
+        print(HELP)
+        return
     port=find() if op=='stop' else start()
     if not port:
         print('服务未运行')

@@ -54,6 +54,15 @@ class BattleTests(unittest.TestCase):
         self.assertEqual(x['stop'],'decision')
         self.assertEqual(keys,['',''])
 
+    def test_menu_fade(self):
+        keys=[]
+        def step(key):
+            keys.append(key)
+            return dict(scene='field_return' if len(keys)<55 else 'field')
+        result=advance_battle(dict(scene='field_return'),step,lambda:False)
+        self.assertEqual(result['stop'],'field')
+        self.assertEqual(keys,['']*55)
+
     def test_return_stops_at_story(self):
         keys=[]
         frames=iter([dict(scene='field'),dict(scene='dialogue')])

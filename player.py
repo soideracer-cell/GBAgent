@@ -47,7 +47,7 @@ def view(e,r,s):
         s.update(scene='encounter')
         return
     if cb in (0x80860c9,0x80860f5):
-        s.update(scene='battle_return')
+        s.update(scene='field_return')
         return
     if cb==0x8038421:
         double=bool(read(r,0x22fec)&1)
@@ -146,11 +146,17 @@ def view(e,r,s):
     # A message task can finish while its window remains on screen.
     if s['scene'] in ('field','dialogue','choice'):
         s.setdefault('text_box',{'choice':'choice','dialogue':'active'}.get(s['scene'],'unknown'))
+    # Field scripts may yield to a special animation with no message task.
+    if s['scene']=='field':
+        s['script_idle']=iw[0xe41]==0 and iw[0xe38]==2
+        if not s['script_idle']:s['text_box']='script_busy'
     end=read(r,0x201b0)-0x2000000
     if 0x21fc4<end<=0x223ac:
         # EX+ DP printer: active byte, then state. Cross-check the consumed
         # control byte so a stale cursor alone cannot authorize input.
         active,phase=r[0x201cb:0x201cd]
+        if s.get('text_box')=='script_busy' and active==1:
+            s.update(scene='dialogue',text_box='active')
         if cb==0x802f6b1 and s['scene'] in ('intro_or_transition','intro_animation') and active==1:
             s.update(scene='dialogue',text_box='active')
         if s['scene']=='dialogue' and active==1 and (phase,r[end-1]) in ((2,0xfb),(3,0xfa)):
@@ -170,9 +176,6 @@ def view(e,r,s):
                 s.update(speaker=tag[1],speaker_source='文本署名',last_text=t[tag.end():][-320:])
             elif t.startswith('（'):s.update(speaker=None,speaker_source='疑似内心独白')
             else:s.update(speaker=None,speaker_source='未署名')
-    if s['scene']=='field':
-        # Native callback addresses can remain stale after the script stops.
-        s['script_idle']=iw[0xe41]==0
     if field:
         s['facing']={1:'DOWN',2:'UP',3:'LEFT',4:'RIGHT'}.get(r[0x37368]&15)
 def grass_tiles(e,r):

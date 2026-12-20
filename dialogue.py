@@ -14,7 +14,7 @@ def append_text(lines, line):
 
 
 def converse(op, initial, step, interrupted, *, resumed=False):
-    if op=='advance' and initial.get('scene') in ('battle','encounter','battle_return'):
+    if op=='advance' and initial.get('scene') in ('battle','encounter','battle_return','field_return'):
         from battle_actions import advance_battle
         return advance_battle(initial, step, interrupted)
     state = initial
@@ -42,6 +42,20 @@ def converse(op, initial, step, interrupted, *, resumed=False):
         if interrupted():
             stop = 'interrupted'
             break
+        if scene=='field' and state.get('script_idle') is False:
+            # Never start a new interaction while the current script owns input.
+            started = True
+            gap = 0
+            ready = 0
+            if state.get('map')!=initial.get('map'):
+                stop='map_changed'
+                break
+            if elapsed>=MAX_FRAMES:
+                stop='limit'
+                break
+            state=step('')
+            elapsed+=1
+            continue
         if op=='advance' and (scene=='intro_animation' or
                 (scene=='naming' and not state.get('ready'))):
             if elapsed>=MAX_FRAMES:

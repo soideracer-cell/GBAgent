@@ -14,6 +14,14 @@ class DialogueTests(unittest.TestCase):
             return states[min(len(self.keys), len(states))-1]
         return converse(op, initial, step, lambda: len(self.keys) == cancel)
 
+    def test_healing_gap(self):
+        busy=dict(FIELD,script_idle=False,text_box='script_busy')
+        end=dict(WAIT,text_box='end_wait')
+        result=self.run_steps(busy,[busy]*120+[end]*3+[busy]*90+[dict(scene='choice')])
+        self.assertEqual(result['stop'],'choice')
+        self.assertEqual([k for k in self.keys if k],['B'])
+        self.assertEqual(result['dialogue'],['hello'])
+
     def test_talk(self):
         result = self.run_steps(FIELD, [ACTIVE, WAIT, WAIT, WAIT, dict(FIELD,last_text='hello')], 'talk')
         self.assertEqual(result['dialogue'], ['hello'])

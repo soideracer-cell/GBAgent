@@ -15,6 +15,17 @@ class MovementTests(unittest.TestCase):
         return travel(self.state, self.grid, (2,0), True, lambda v: grid or self.grid,
                       press, lambda: False)
 
+    def test_retry_once(self):
+        grid=dict(origin=[0,0],rows=['@.'])
+        for success in (True,False):
+            keys=[]
+            def press(key,frames,rest):
+                keys.append(key)
+                return dict(self.state,x=int(success and len(keys)==3))
+            result=travel(self.state,grid,(1,0),False,lambda v:grid,press,lambda:False)
+            self.assertEqual(keys,['RIGHT','','RIGHT'])
+            self.assertEqual(result['stop'],'reached' if success else 'blocked')
+
     def test_avoid_exit(self):
         self.grid['exits'] = [(1,0)]
         self.assertEqual(route(self.state,self.grid,(2,0),True), ['DOWN','RIGHT','RIGHT'])

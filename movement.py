@@ -70,6 +70,7 @@ def travel(state, grid, target, approach, refresh, press, interrupted, limit=12,
     origin = state['map']
     attempted = []
     blocked = set()
+    retried = False
     actor = grid.get('actors', {}).get(target)
     def result(stop):
         return dict(state=state, attempted=attempted, reached=stop=='reached', stop=stop)
@@ -86,6 +87,19 @@ def travel(state, grid, target, approach, refresh, press, interrupted, limit=12,
         try:
             path = route(state, grid, target, approach, blocked, avoid_grass)
         except ValueError:
+            if blocked and not retried and len(attempted)<limit:
+                retried = True
+                before = state
+                state = press('', 18, 0)
+                if interrupted():return result('interrupted')
+                if state.get('scene')!='field':return result(state.get('scene','unknown'))
+                if state.get('map')!=origin:return result('map_changed')
+                if state.get('last_text')!=before.get('last_text') or state.get('script_idle') is False:
+                    return result('event')
+                if position(state)!=position(before):return result('displaced')
+                grid = refresh(state)
+                blocked.clear()
+                continue
             return result('blocked' if blocked else 'no_route')
         x,y = position(state)
         if not path:

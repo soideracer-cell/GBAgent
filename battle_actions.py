@@ -18,9 +18,9 @@ def advance_battle(state, step, interrupted):
             continue
         entering = False
         # The overworld callback resumes before the fade-in finishes.
-        if state.get('scene')=='battle_return' or (returning and state.get('scene')=='field'):
-            if elapsed>=900 or returning>=48:
-                stop = 'limit' if state.get('scene')=='battle_return' else 'field'
+        if state.get('scene') in ('battle_return','field_return') or (returning and state.get('scene')=='field'):
+            if elapsed>=900 or returning>=180 or (returning>=48 and state.get('scene')=='field'):
+                stop = 'limit' if state.get('scene') in ('battle_return','field_return') else 'field'
                 break
             state = step('')
             returning += 1

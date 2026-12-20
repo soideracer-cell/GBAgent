@@ -6,10 +6,16 @@ def select_option(initial, target, press, interrupted):
     if scene=='battle':
         from battle_actions import select_battle
         return select_battle(initial, target, press, interrupted)
+    if scene=='shop' and target=='离开':
+        if interrupted():
+            return dict(state=initial,moves=0,stop='interrupted')
+        after=press('B')
+        stop='interrupted' if interrupted() else ('unchanged' if after.get('scene')=='shop' else 'sent')
+        return dict(state=after,moves=0,stop=stop)
     options = initial.get('options', [])
     cursor_field = 'action_cursor' if scene=='party_actions' else 'cursor'
     cursor = initial.get(cursor_field)
-    if scene not in ('menu', 'main_menu', 'choice', 'pc', 'pc_items', 'party_actions') or not 1 <= len(options) <= 12:
+    if scene not in ('menu', 'shop', 'main_menu', 'choice', 'pc', 'pc_items', 'party_actions') or not 1 <= len(options) <= 12:
         raise ValueError('Open a supported vertical menu first')
     if not isinstance(target, str) or not target or options.count(target) != 1:
         raise ValueError('Expected one of: ' + ', '.join(options))

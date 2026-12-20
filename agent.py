@@ -1,4 +1,14 @@
 import sys,json,os,urllib.request,urllib.error
+HELP = """gba.cmd <命令> [参数]   坐标为地图绝对坐标
+观察  observe | inspect | screenshot | look | map | atlas [reachable]
+移动  plan X Y | walk X Y [--avoid-grass] | approach X Y | navigate 地图ID
+交流  talk [X Y] | advance | select 选项或招式 | type_name 名字 | set_clock HH:MM
+队伍  switch 成员 | reorder 成员 成员 | give_item 道具 成员 | take_item 成员
+背包  find_item 道具 | use_item 道具 [成员]
+手动  press 按键 [帧数 松开帧数] | sequence UP RIGHT A | timeline WAIT:30
+记录  save 槽位 | load 槽位 | journal [内容] | memory
+服务  start | open | stop | pause | resume | mcp   详见 AGENTS.md"""
+
 def call(**data):
     req=urllib.request.Request('http://127.0.0.1:'+os.getenv('GBA_PORT','8769')+'/',json.dumps(data).encode(),{'X-GBA':'local'})
     try:
@@ -50,6 +60,9 @@ if __name__=='__main__':
     if sys.argv[1:]==['mcp']:mcp()
     else:
         op,*a=sys.argv[1:] or ['observe']
+        if op in ('help','-h','--help') or '--help' in a:
+            print(HELP)
+            sys.exit(0)
         opts={}
         if op=='talk' and a:
             if len(a)!=2:sys.exit('talk [x y]')
