@@ -1,5 +1,6 @@
 from engine import *
 from adapter import observe
+from adventure import Adventure
 from presentation import present
 from gamepad import segments,sequence,DIRECTIONS
 from player import terrain,route
@@ -13,6 +14,7 @@ speed=float(os.getenv('GBA_SPEED','1'))
 owner='agent'
 realtime=False
 live_state=None
+book=None
 human_pause=False
 
 def idle_frames():
@@ -38,9 +40,18 @@ def restore(path):
     e.load(path)
     e.image=preview
 
+def adventure():
+    global book
+    if book is None or book.folder!=folder:
+        book=Adventure(folder)
+    return book
+
+
 def record(a,s):
+    journal=adventure()
     with (folder/'events.jsonl').open('a',encoding='utf8') as f:
         print(json.dumps(dict(time=time.time(),action=a,state=s),ensure_ascii=False),file=f)
+    journal.ingest(a,s)
 
 def state():
     global live_state
@@ -219,8 +230,11 @@ def action(a,*,stride=False):
                 return atlas(folder,s['map'],position=(s['x'],s['y']),precise=True)
             return atlas(folder,s.get('map'),a.get('target'),(s.get('x'),s.get('y')))
         elif op=='memory':
-            from adventure import recall
-            return recall(folder,a.get('category'),a.get('note'))
+            from adventure import CHANGES
+            writing=a.get('note') is not None or a.get('category') in CHANGES
+            if writing and (paused or owner!=a.get('source','agent')):
+                raise ValueError('暂停或接管期间不能写入任务与笔记')
+            return adventure().query(a.get('category'),a.get('note'),a.get('target'))
         elif op in ('look','plan','walk','approach','navigate'):
             s=state()
             from movement import TerrainMemory,travel
@@ -357,9 +371,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/':return self.reply(Path('watch.html').read_bytes(),'text/html; charset=utf-8')
         if self.path=='/sound.js':return self.reply(Path('sound.js').read_bytes(),'text/javascript; charset=utf-8')
         if self.path=='/memory':
-            from adventure import recall
-            with lock:data=recall(folder)
-            return self.reply(data)
+            # The projection has a separate short lock, independent of gameplay.
+            return self.reply(adventure().query())
         if self.path.startswith('/audio?after='):
             try:after=int(self.path.split('=',1)[1])
             except ValueError:return self.send_error(400)
@@ -396,8 +409,13 @@ class Handler(BaseHTTPRequestHandler):
                     self.reply(dict(stopped=True,frame=e.frame))
                 server.shutdown()
                 return
-            result=action(a)
-            self.reply(present(a.get('op','observe'),result))
+            with lock:
+                result=present(a.get('op','observe'),action(a))
+                if (a.get('source','agent')=='agent' and owner=='agent' and not paused
+                        and ('scene' in result or 'state' in result)):
+                    hints=adventure().take_hints()
+                    if hints:result=dict(result,recall=hints)
+            self.reply(result)
         except Exception as err:self.reply(dict(error=str(err)),status=400)
 if __name__=='__main__':
     if port==0:
@@ -426,6 +444,7 @@ if __name__=='__main__':
     if (folder/'auto.state').exists():restore(folder/'auto.state')
     else:e.step('',121)
     record(dict(op='boot',profile=profile),state())
+    adventure().publish_brief()
     history.append(dict(action={'op':'boot'},state=state()))
     (ROOT/'data/port.txt').write_text(str(port),'ascii')
     threading.Thread(target=idle_frames,daemon=True).start()

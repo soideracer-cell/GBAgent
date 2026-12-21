@@ -6,7 +6,9 @@ HELP = """gba.cmd <命令> [参数]   坐标为地图绝对坐标
 队伍  details [成员] | box_list | switch 成员 | reorder 成员 成员 | give_item 道具 成员 | take_item 成员
 背包  find_item 道具 | use_item 道具 [成员]
 手动  press 按键 [帧数 松开帧数] | sequence UP RIGHT A | timeline WAIT:30
-记录  save 槽位 | load 槽位 | journal [内容] | memory
+记录  save 槽位 | load 槽位 | journal [内容] | memory [context|tasks|battles [地图或对手]|world]
+任务  memory goal|plan|task|promise 内容 | memory update ID 内容 | memory done|abandon|reopen ID
+笔记  memory fact|hypothesis|guide|training|review|failure|diary 内容
 服务  start | open | stop | pause | resume | mcp   详见 AGENTS.md"""
 
 def call(**data):
@@ -40,7 +42,7 @@ def mcp():
                 'navigate visited map ID; atlas reachable or map ID, omit for all links. map footprints. '
                 'press key e.g. A or B+RIGHT, frames 1-900 rest 0-300. sequence buttons up to 12 stops on events. '
                 'timeline steps e.g. UP:12 WAIT:1 unguarded, max 1200 frames. '
-                'save/load slot 1-99. journal or memory read; append note, memory category fact/hypothesis/guide/task/training/failure.')
+                'save/load slot 1-99. journal read/append note. memory category context/tasks/battles (optional target)/world; write note goal/plan/task/promise/fact/hypothesis/guide/training/review/failure/diary; update + target ID + note, done/abandon/reopen + target ID.')
             reply['result']={'tools':[dict(name='gba',description=description,inputSchema=schema)]}
         elif method=='tools/call':
             try:
@@ -83,7 +85,13 @@ if __name__=='__main__':
             elif op=='use_item' and len(a)==1:opts=dict(target=a[0])
             else:sys.exit('switch/take_item MEMBER | give_item ITEM MEMBER | use_item ITEM [MEMBER] | reorder MEMBER DEST')
         elif op=='sequence':opts=dict(buttons=[k.upper() for k in a])
-        elif op=='memory' and a:opts=dict(category=a[0],note=' '.join(a[1:]))
+        elif op=='memory' and a:
+            category=a[0]
+            opts=dict(category=category)
+            if category in ('done','abandon','reopen','update','battles'):
+                if len(a)>1:opts['target']=a[1]
+                if category=='update':opts['note']=' '.join(a[2:])
+            elif len(a)>1:opts['note']=' '.join(a[1:])
         elif op in ('atlas','navigate') and a:opts=dict(target=a[0])
         elif op in ('walk','plan','approach'):
             if len(a)<2 or a[2:] not in ([],['--avoid-grass']):sys.exit(op+' x y [--avoid-grass]')

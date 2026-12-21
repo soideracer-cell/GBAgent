@@ -1261,6 +1261,10 @@
 
   .milestones { max-height: 205px; }
   .notes { max-height: 200px; }
+  #taskList .goal { background: rgba(143, 240, 202, .08); border-left-color: var(--mint); }
+  #taskList .promise { border-left-color: #eac481; }
+  #taskList .promise .note-cat { color: #eac481; }
+  #localRecall { margin: 0; overflow-wrap: anywhere; white-space: pre-line; line-height: 1.75; }
   .recent-list { max-height: 165px; }
 
   .event-feed {
@@ -2212,31 +2216,27 @@
         <header class="panel-head">
           <div class="panel-title">
             <span class="panel-no">02</span>
-            <h2>任务</h2>
+            <h2>冒险目标</h2>
           </div>
           <span class="panel-kicker">MISSION</span>
         </header>
 
         <div class="task-block">
-          <div class="subhead">
-            <span>里程碑</span>
-            <span class="count" id="milestoneCount">0</span>
-          </div>
-          <ol class="milestones" id="milestones">
-            <li class="empty">等待 Agent 写下任务…</li>
-          </ol>
+          <div class="subhead"><span>进行中</span><span class="count" id="taskCount">0</span></div>
+          <ul class="notes" id="taskList"><li class="empty">等待读取目标…</li></ul>
         </div>
-
+        <div class="task-block" id="localBlock" hidden>
+          <div class="subhead"><span>此地回忆</span></div>
+          <p class="note-text" id="localRecall"></p>
+        </div>
         <div class="task-block">
-          <div class="subhead">
-            <span>现场笔记</span>
-            <span class="count" id="noteCount">0</span>
-          </div>
-          <ul class="notes" id="notes">
-            <li class="empty">等待现场笔记…</li>
-          </ul>
+          <div class="subhead"><span>现场笔记</span><span class="count" id="noteCount">0</span></div>
+          <ul class="notes" id="notes"><li class="empty">等待现场笔记…</li></ul>
         </div>
-
+        <div class="task-block">
+          <div class="subhead"><span>近期里程碑</span><span class="count" id="milestoneCount">0</span></div>
+          <ol class="milestones" id="milestones"><li class="empty">等待读取冒险记录…</li></ol>
+        </div>
         <p class="inline-error" id="memoryError" hidden>记忆接口暂不可用，正在重试。</p>
       </section>
 
@@ -2347,6 +2347,8 @@
     battleOpponent: $('battleOpponent'),
     movesList: $('movesList'),
 
+    taskList: $('taskList'), taskCount: $('taskCount'),
+    localBlock: $('localBlock'), localRecall: $('localRecall'),
     milestones: $('milestones'),
     milestoneCount: $('milestoneCount'),
     notes: $('notes'),
@@ -2392,7 +2394,7 @@
       ok: false,
       loaded: false,
       sig: '',
-      milestones: [],
+      tasks: [], here: "", milestones: [],
       notes: [],
       recent: []
     },
@@ -3137,21 +3139,36 @@
       return { text: '' };
     }).filter((item) => item.text);
 
-    return { milestones, notes, recent };
+    const order = ['goal', 'plan', 'task', 'promise'];
+    const tasks = asArray(data.tasks).filter(t => t && order.includes(t.category) && t.note)
+      .sort((a,b) => order.indexOf(a.category) - order.indexOf(b.category));
+    return { tasks, here: text(data.here, ''), milestones, notes, recent };
   }
 
   function renderMemory() {
     const mem = state.memory;
 
+    const labels = {goal:'主线目标', plan:'当前计划', task:'待办', promise:'承诺',
+      fact:'事实', hypothesis:'推测', guide:'线索', training:'培养', failure:'战败', review:'复盘', diary:'日记'};
+    clearNode(dom.taskList);
+    dom.taskCount.textContent = String(mem.tasks.length);
+    if (!mem.tasks.length) dom.taskList.append(make('li','empty',mem.loaded ? '暂无进行中的目标。' : '等待读取目标…'));
+    for (const t of mem.tasks) {
+      const li = make('li','note ' + t.category);
+      li.append(make('span','note-cat',labels[t.category] + '  ·  #' + t.id), make('p','note-text',t.note));
+      dom.taskList.append(li);
+    }
+    dom.localBlock.hidden = !mem.here;
+    dom.localRecall.textContent = mem.here.replace(/。(?=曾见：|回合记录：|上次首发：|笔记：|当地对白：)/g, '\n');
     clearNode(dom.milestones);
     dom.milestoneCount.textContent = String(mem.milestones.length);
     if (!mem.milestones.length) {
-      dom.milestones.appendChild(make('li', 'empty', mem.loaded ? '暂无任务里程碑。' : '等待 Agent 写下任务…'));
+      dom.milestones.appendChild(make('li', 'empty', mem.loaded ? '暂无里程碑。' : '等待读取冒险记录…'));
     } else {
-      mem.milestones.forEach((item, index) => {
-        const li = make('li', 'milestone' + (index === mem.milestones.length - 1 ? ' is-latest' : ''));
+      mem.milestones.slice().reverse().forEach((item, index) => {
+        const li = make('li', 'milestone' + (index === 0 ? ' is-latest' : ''));
         li.append(
-          make('span', 'milestone-idx', String(index + 1).padStart(2, '0')),
+          make('span', 'milestone-idx', String(mem.milestones.length - index).padStart(2, '0')),
           make('p', 'milestone-text', item.text)
         );
         dom.milestones.appendChild(li);
@@ -3163,9 +3180,9 @@
     if (!mem.notes.length) {
       dom.notes.appendChild(make('li', 'empty', mem.loaded ? '暂无现场笔记。' : '等待现场笔记…'));
     } else {
-      mem.notes.forEach((item) => {
+      mem.notes.slice().reverse().forEach((item) => {
         const li = make('li', 'note');
-        if (item.category) li.appendChild(make('span', 'note-cat', truncate(item.category, 28)));
+        if (item.category) li.appendChild(make('span', 'note-cat', labels[item.category] || truncate(item.category, 28)));
         li.appendChild(make('p', 'note-text', item.note));
         dom.notes.appendChild(li);
       });
@@ -3187,7 +3204,10 @@
     }
   }
 
+  let memoryInFlight = false;
   async function fetchMemory() {
+    if (memoryInFlight) return;
+    memoryInFlight = true;
     try {
       const res = await apiFetch('/memory', {
         headers: { 'Accept': 'application/json' }
@@ -3208,6 +3228,8 @@
 
       if (sig !== state.memory.sig) {
         state.memory.sig = sig;
+        state.memory.tasks = normalized.tasks;
+        state.memory.here = normalized.here;
         state.memory.milestones = normalized.milestones;
         state.memory.notes = normalized.notes;
         state.memory.recent = normalized.recent;
@@ -3221,7 +3243,7 @@
         ? '记忆接口暂时不可用，正在显示上次内容。'
         : '记忆接口不可用，正在重试。';
       if (!state.memory.loaded) renderMemory();
-    }
+    } finally { memoryInFlight = false; }
   }
 
   /* ---------- Status ---------- */
