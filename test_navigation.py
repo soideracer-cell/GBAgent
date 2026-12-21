@@ -31,6 +31,24 @@ class NavigationTests(unittest.TestCase):
         return navigate(self.folder, set(), self.start, 'b', lambda v:grid, press,
                         lambda: cancel and bool(self.keys))
 
+    def test_first_return_requires_paired_warp_and_checks_arrival(self):
+        event=dict(action=dict(op='press',key='UP',depart=['a',0,0,10]),state=self.end)
+        self.log.write_text(json.dumps(event))
+        def run(exits,after):
+            def press(key,frames,rest):
+                if key:self.keys.append(key)
+                return after
+            return navigate(self.folder,set(),self.end,'a',
+                            lambda s:dict(origin=[0,0],rows=['@.'],exits=exits),
+                            press,lambda:False)
+        self.assertEqual(run([(0,0)],self.start)['stop'],'no_route')
+        self.assertFalse(self.keys)
+        pair=[(0,0),(1,0)]
+        self.assertEqual(run(pair,dict(self.start,map='c'))['stop'],'unexpected_map')
+        self.assertEqual(run(pair,dict(self.start,x=4))['stop'],'unexpected_arrival')
+        self.assertEqual(run(pair,self.start)['stop'],'reached')
+        self.assertEqual(self.keys,['DOWN']*3)
+
     def test_old_records(self):
         self.write()
         self.assertEqual(len(list(transitions(self.log))), 1)

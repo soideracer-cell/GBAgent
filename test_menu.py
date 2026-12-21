@@ -58,6 +58,19 @@ class MenuTests(unittest.TestCase):
         self.assertEqual(self.select([],'合上背包',lambda:True)['stop'],'interrupted')
         self.assertFalse(self.keys)
 
+    def test_sale_quantity_and_price_are_separate(self):
+        self.state=dict(scene='bag',bag_mode=3,trade='sell',cursor=0,ready=False,
+                        stable=True,quantity=1,items=[dict(name='球',count=3)])
+        with self.assertRaises(ValueError):self.select([],'4')
+        offer=dict(self.state,confirm=['是','否'],confirm_cursor=0,prompt='200元')
+        del offer['quantity']
+        self.select([dict(self.state,quantity=2),offer],'2')
+        self.assertEqual(self.keys,['UP','A'])
+        self.keys.clear()
+        self.state=offer
+        self.assertEqual(self.select([dict(offer,confirm_cursor=1,prompt='300元')],'否')['stop'],'changed')
+        self.assertEqual(self.keys,['DOWN'])
+
     def test_shop_confirmation(self):
         self.state=dict(scene='shop_buy',confirm=['是','否'],confirm_cursor=0,cursor=5)
         after=dict(scene='shop_buy',cursor=5)

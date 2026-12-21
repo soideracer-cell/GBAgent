@@ -6,7 +6,7 @@ def select_option(initial, target, press, interrupted):
     if scene=='bag' and target=='合上背包':
         if interrupted():return dict(state=initial,moves=0,stop='interrupted')
         if not (initial.get('ready') and initial.get('stable',True)
-                and initial.get('bag_mode') in (0,1)
+                and initial.get('bag_mode') in (0,1,3)
                 and any(item.get('name')==target for item in initial.get('items',[]))):
             return dict(state=initial,moves=0,stop='not_ready')
         after=press('B')
@@ -22,9 +22,10 @@ def select_option(initial, target, press, interrupted):
     if scene=='battle':
         from battle_actions import select_battle
         return select_battle(initial, target, press, interrupted)
-    if scene=='shop_buy' and initial.get('confirm')==['是','否']:
+    if (scene=='shop_buy' or (scene=='bag' and initial.get('trade')=='sell')) and initial.get('confirm')==['是','否']:
         def choice(v):
-            if v.get('scene')=='shop_buy' and v.get('confirm')==initial['confirm']:
+            if (v.get('scene')==scene and v.get('confirm')==initial['confirm']
+                    and all(v.get(k)==initial.get(k) for k in ('trade','prompt','items','cursor','money'))):
                 return dict(v,scene='choice',cursor=v.get('confirm_cursor'),options=v['confirm'])
             return v
         latest=initial
@@ -84,16 +85,23 @@ def select_inventory(initial,target,press,interrupted):
         return dict(state=state,moves=moves,stop=stop)
     if not isinstance(target,str) or not target or initial.get('text_box') or initial.get('stable') is False:
         return result('not_ready')
-    if scene=='bag' and (not initial.get('ready') or initial.get('bag_mode') not in (0,1)):
+    selling = scene=='bag' and initial.get('trade')=='sell' and initial.get('bag_mode')==3
+    if scene=='bag' and not (selling and 'quantity' in initial) and (
+            not initial.get('ready') or initial.get('bag_mode') not in (0,1,3)):
         return result('not_ready')
     columns = 1
     field = 'cursor'
-    if scene=='shop_buy' and 'quantity' in initial:
+    if (selling or scene=='shop_buy') and 'quantity' in initial:
         if not target.isdecimal() or not 1<=int(target)<=99:
-            raise ValueError('请输入购买数量 1–99')
+            raise ValueError('请输入交易数量 1–99')
         field = 'quantity'
         goal = int(target)
         options = range(100)
+        if selling:
+            index = initial.get('cursor')
+            items = initial.get('items',[])
+            if type(index)!=int or not 0<=index<len(items):return result('not_ready')
+            if goal>items[index].get('count',0):raise ValueError('出售数量超过持有数量')
     else:
         if scene=='bag_actions':
             field = 'action_cursor'

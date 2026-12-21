@@ -185,6 +185,7 @@ def action(a,*,stride=False):
                 if key=='A':
                     rest=65 if initial['scene'] in ('menu','main_menu','party_actions') else 24
                     if initial['scene'] in ('battle','bag','bag_actions','shop_buy'):rest=40
+                    if initial['scene']=='shop' and a.get('target')=='出售':rest=100
                     if initial.get('battle',{}).get('phase')=='询问' or initial.get('learning'):rest=100
                     if a.get('target')=='背包' and initial['scene'] in ('battle','menu'):rest=75
                     if initial['scene'] in ('storage_menu','box_actions','box_exit','box_destination','box_jump','box_header'):rest=130
@@ -302,7 +303,7 @@ def action(a,*,stride=False):
                 save_return=0
                 for wait_frame in range(160):
                     current=state()
-                    shop=current.get('scene')=='shop_buy' and current.get('text_box')=='opening'
+                    shop=current.get('scene') in ('shop_buy','bag') and current.get('text_box')=='opening'
                     returning=menu_return and current.get('scene') in ('field','field_return','menu_transition')
                     warp_started=warp_started or current.get('warping',False)
                     warp=current.get('warping') or (warp_started and current.get('scene') in ('special','intro_or_transition'))

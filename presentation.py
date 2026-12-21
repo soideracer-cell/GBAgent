@@ -20,6 +20,8 @@ def stable_screen(s):
         b=s['battle']
         return bool(b.get('phase') in ('指令','招式','目标') or b.get('page_wait')
                     or (b.get('phase')=='询问' and b.get('options')))
+    if s.get('text_box') in ('sale_message','item_message'):return True
+    if scene=='bag' and s.get('trade')=='sell' and ('quantity' in s or s.get('confirm')):return True
     if scene in ('party_actions','bag_actions'):return bool(s.get('options'))
     if scene=='summary':return bool(s.get('ready') or s.get('new_move'))
     if scene=='shop_buy':
@@ -43,7 +45,7 @@ def compact(state,detail=False):
     out.update(pick(state,'cursor options prompt starter_index action_cursor action_count first_action page confirm confirm_cursor quantity pocket'))
     if scene in ('clock','choice','bag','bag_actions','starter'):out.update(pick(state,'time ready'))
     if scene=='naming':out.update(pick(state,'kind name capacity ready'))
-    if scene=='shop_buy':out.update(pick(state,'text_box'))
+    if scene in ('shop_buy','bag','party'):out.update(pick(state,'text_box trade printing'))
     if scene=='bag_actions':out.update(pick(state,'columns'))
     if scene in ('shop','shop_buy','bag','bag_actions'):out.update(pick(state,'money'))
     if 'items' in state:

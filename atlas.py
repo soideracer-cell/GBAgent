@@ -30,16 +30,29 @@ def transitions(file, precise=False):
                 direction=None
             prev=s
 
-def atlas(folder,source,target=None,position=None,precise=False):
+def atlas(folder,source,target=None,position=None,precise=False,return_exits=None):
     patches=regions(folder)
     graph={}
     def node(m,xy):
         key=(m,*xy)
         return patches.get(key,key)
+    candidates={}
     for edge in transitions(folder/'events.jsonl',precise):
         start=node(edge['source'],edge['approach'])
         end=node(edge['destination'],edge['arrival'])
         graph.setdefault(start,{})[end]=edge
+        if (return_exits and precise and edge['destination']==source
+                and edge['key']=='UP' and tuple(edge['arrival']) in return_exits):
+            candidates.setdefault(end,{})[start]=edge
+    # Only infer the first leg back through a recorded entrance. Never persist
+    # a reverse edge until ordinary input actually traverses it.
+    for inside,entries in candidates.items():
+        if len(entries)!=1:continue
+        outside,entry=next(iter(entries.items()))
+        exits=graph.setdefault(inside,{})
+        if outside in exits or any(e['approach']==entry['arrival'] for e in exits.values()):continue
+        exits[outside]=dict(source=source,destination=entry['source'],key='DOWN',
+                            approach=entry['arrival'],arrival=entry['approach'],inferred=True)
     if not target and not precise:return dict(observed=[edge for exits in graph.values() for edge in exits.values()])
     if position is None:raise ValueError('需要起点坐标')
     start=node(source,position)

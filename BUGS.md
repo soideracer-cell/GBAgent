@@ -7,15 +7,20 @@
 ### 环境问题与功能需求
 
 - DeepSeek 101（夜班 005）PowerShell 管道拒绝访问。本机开发终端的 gba.cmd --help 及隔离服务 python agent.py observe 管道、变量捕获正常。未在玩家环境复测，保留直接调用的绕过方式。
-- O-5 已在 observe 显示控制状态。双打己方目标仍需手动选择，夜班 012 道具文字交互仍待优化。
+- O-5 已在 observe 显示控制状态。双打己方目标仍需手动选择。
 
 ### DeepSeek 道馆后反馈
 
 - [ ] 战斗指令偶发 changed、打开背包 cursor_mismatch。延长输入前后等待，只比较决策相关字段，仍需原场景实玩。学招询问同样待复测。
-- [ ] 首次出道馆缺少实走边。手动下行后日志可规划双段路线，已补 no_recorded_path 和 unreachable_approach 提示。未推断未走过的反向连接。
-- [ ] Harness 回收子进程。README 已补辅助脚本同进程启动方法。出售数量仍需手动。
+- [ ] Harness 回收子进程。README 已补辅助脚本同进程启动方法。
 
 ## 已修复
+
+### O-9 道具提示、商店出售和首次返程（Handle item notifications, shop sales and first returns through observed doors）
+
+- [x] 夜班 012 已识别的背包、队伍和交易结果可 advance 一次。隔离模拟器验证无精灵提示、满血用药、购药和出售结果。不认识的提示仍需看图。
+- [x] 出售列表、数量、报价确认分步执行。隔离模拟器取消后余额不变，确认卖出两球后库存 3→1、余额 4356→4556。
+- [x] 首次离开建筑可根据已记录的向上入口和双格出口尝试返程。隔离商店只保留进门记录，五步回到原图原坐标。错误地图和落点用模拟状态覆盖。道馆原存档未实测。
 
 ### O-8 双打选招与目标（Support explicit moves and opponent targets in double battles）
 

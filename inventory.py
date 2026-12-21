@@ -63,6 +63,32 @@ def shopping(r,iw,s,tasks,cb):
             items.append(item)
         s.update(items=items,cursor=sum(unpack_from('<HH',iw,off+32)))
         break
+    if bag and s['bag_mode']==3:
+        # Selling uses the bag's task, not the purchase list's quantity field.
+        s['trade']='sell'
+        for off in range(0x5e00,0x6080,40):
+            if iw[off+4]!=1:continue
+            task=unpack_from('<I',iw,off)[0]
+            if task==0x81ad795:
+                s['quantity']=unpack_from('<H',iw,off+24)[0]
+            elif task==0x8121fdd and r[0x3cd92]<2:
+                s.update(confirm=['是','否'],confirm_cursor=r[0x3cd92],
+                         prompt=chinese(r[0x21fc4:0x223ac]))
+            elif task==0x81ad9c1:
+                s['text_box']='sale_message'
+            elif task==0x8121f3d:
+                s['text_box']='opening'
+    elif bag and 0x8121f3d in tasks:
+        # Read only the printed portion of the active bag window.
+        end=unpack_from('<I',r,0x20288)[0]-0x2000000
+        if 0x21fc4<end<=0x223ac:
+            s['last_text']=chinese(r[0x21fc4:end])
+            s['printing']=bool(r[0x202a3])
+            # A completed field-bag notification can be dismissed. Never
+            # advance a question, a live printer or a discard/quantity menu.
+            if (s['bag_mode']==0 and not s['printing'] and r[end-1]==0xff
+                    and s['last_text'].endswith(('。','！')) and '？' not in s['last_text']):
+                s['text_box']='item_message'
     if bag and tasks.intersection((0x81acc79,0x81acc05)):
         s.update(scene='bag_actions',action_cursor=r[0x3cd92])
         menu=unpack_from('<I',r,0x3ce54)[0]-0x2000000

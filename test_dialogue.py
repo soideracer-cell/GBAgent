@@ -14,6 +14,14 @@ class DialogueTests(unittest.TestCase):
             return states[min(len(self.keys), len(states))-1]
         return converse(op, initial, step, lambda: len(self.keys) == cancel)
 
+    def test_item_message_never_confirms_next_choice(self):
+        for scene,box,key in [('party','item_message','B'),('bag','sale_message','A'),
+                              ('shop_buy','purchase_message','A')]:
+            result=self.run_steps(dict(scene=scene,text_box=box),
+                                  [dict(scene=scene,stable=True,confirm=['是','否'])])
+            self.assertEqual(self.keys,[key])
+            self.assertEqual(result['stop'],'message_complete')
+
     def test_healing_gap(self):
         busy=dict(FIELD,script_idle=False,text_box='script_busy')
         end=dict(WAIT,text_box='end_wait')

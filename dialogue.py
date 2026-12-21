@@ -86,6 +86,24 @@ def _converse(op, initial, step, interrupted, *, resumed=False):
         if interrupted():
             stop = 'interrupted'
             break
+        if (op=='advance' and scene in ('bag','party','shop_buy')
+                and box in ('item_message','sale_message','purchase_message','gift_message')):
+            # Acknowledge once. Never continue into a list or another prompt.
+            if turns or elapsed>=MAX_FRAMES:
+                stop='limit'
+                break
+            if text:append_text(lines,('',text))
+            state=step('B' if scene=='party' else 'A')
+            elapsed+=1
+            turns+=1
+            for _ in range(min(120,MAX_FRAMES-elapsed)):
+                if interrupted():break
+                if state.get('scene') not in (scene,'bag_transition','special'):break
+                if state.get('stable') and state.get('text_box')!=box:break
+                state=step('')
+                elapsed+=1
+            stop='interrupted' if interrupted() else 'stalled' if state.get('text_box')==box else 'message_complete'
+            break
         if scene=='field' and state.get('script_idle') is False:
             # Never start a new interaction while the current script owns input.
             started = True

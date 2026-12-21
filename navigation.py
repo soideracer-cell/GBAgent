@@ -43,8 +43,18 @@ def navigate(folder, seen, state, target, refresh, press, interrupted):
     try:
         legs = atlas(folder, state['map'], target, position(state), precise=True)['legs']
     except ValueError:
-        return dict(result('no_route'),reason='no_recorded_path',
-                    hint='尚无连通的实走记录。手动走过出口后可再次导航。')
+        grid = refresh(state)
+        exits = {tuple(p) for p in grid.get('exits',())}
+        exits.update(p for p,(_,_,warp) in grid.get('known',{}).items() if warp)
+        # Indoor street exits form a horizontal pair. Ignore lone stairs/portals.
+        paired = {(x,y) for x,y in exits if (x-1,y) in exits or (x+1,y) in exits}
+        try:
+            if not paired:raise ValueError
+            legs = atlas(folder,state['map'],target,position(state),precise=True,
+                         return_exits=paired)['legs']
+        except ValueError:
+            return dict(result('no_route'),reason='no_recorded_path',
+                        hint='未找到已记录的路线或可核对的返程出口。')
     visited = set()
     for leg in legs[:MAX_LEGS]:
         goal = tuple(leg['approach'])
@@ -74,6 +84,11 @@ def navigate(folder, seen, state, target, refresh, press, interrupted):
         key = leg['key']
         dx,dy = DELTAS[key]
         grid = refresh(state)
+        if leg.get('inferred'):
+            live = set(map(tuple,grid.get('exits',())))
+            x,y = goal
+            if goal not in live or not live.intersection(((x-1,y),(x+1,y))):
+                return result('exit_changed')
         if cell(grid, (goal[0]+dx, goal[1]+dy)) == 'N':
             return result('blocked')
         before = state
@@ -88,6 +103,8 @@ def navigate(folder, seen, state, target, refresh, press, interrupted):
             return result(state.get('scene','unknown'))
         if state['map'] != leg['destination']:
             return result('blocked' if state['map']==leg['source'] else 'unexpected_map')
+        if leg.get('inferred') and position(state)!=tuple(leg['arrival']):
+            return result('unexpected_arrival')
         if state['map']==target:
             return result('reached')
     return result('limit')

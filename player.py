@@ -172,6 +172,12 @@ def view(e,r,s):
         s.update(scene='party',cursor=r[0x3ced1],party_mode=r[0x3ced0],ready=0x81b1371 in tasks)
         if 0x81b6795 in tasks and 0x81b1b8d in tasks:
             s['battle_item_message']=True
+        # Only known item result handlers, with the message printer awaiting input.
+        if (0x81b1b8d in tasks and tasks.intersection((0x81b6795,0x81b8105))
+                and r[0x202a3:0x202a5]==bytes((1,1))):
+            s['text_box']='item_message'
+            end=read(r,0x20288)-0x2000000
+            if 0x21fc4<end<=0x223ac:s['last_text']=chinese(r[0x21fc4:end])
         if 0x81b3731 in tasks:
             count=r[0x3cd94]+1
             s.update(scene='party_actions',action_cursor=r[0x3cd92],action_count=count)
