@@ -167,8 +167,11 @@ def action(a,*,stride=False):
             if initial.get('battle',{}).get('phase') in ('指令','询问'):
                 # The first frame with a command callback can still ignore A.
                 before=initial
-                initial=action(dict(op='press',source=a.get('source','agent'),key='',frames=4,rest=0))
-                if initial.get('battle')!=before.get('battle'):
+                initial=action(dict(op='press',source=a.get('source','agent'),key='',frames=12,rest=0))
+                # Cursor and text may settle without changing the decision.
+                fields=('phase','active','double','options','moves','prompt','player','opponent')
+                if initial.get('scene')!='battle' or any(
+                        initial.get('battle',{}).get(k)!=before['battle'].get(k) for k in fields):
                     return dict(state=initial,moves=0,stop='changed')
             if initial.get('scene')=='choice' and initial.get('ready') is False:
                 initial=action(dict(op='press',source=a.get('source','agent'),key='',frames=6,rest=0))
@@ -177,9 +180,11 @@ def action(a,*,stride=False):
             def press_option(key):
                 rest=40 if initial.get('prompt')=='角色' else 8
                 if initial['scene'] in ('storage','box_destination','box_jump'):rest=18
+                if initial['scene'] in ('battle','bag','bag_actions','shop_buy'):rest=16
                 if key=='B' and initial['scene']=='bag':rest=90
                 if key=='A':
                     rest=65 if initial['scene'] in ('menu','main_menu','party_actions') else 24
+                    if initial['scene'] in ('battle','bag','bag_actions','shop_buy'):rest=40
                     if initial.get('battle',{}).get('phase')=='询问' or initial.get('learning'):rest=100
                     if a.get('target')=='背包' and initial['scene'] in ('battle','menu'):rest=75
                     if initial['scene'] in ('storage_menu','box_actions','box_exit','box_destination','box_jump','box_header'):rest=130
@@ -230,8 +235,8 @@ def action(a,*,stride=False):
                 return atlas(folder,s['map'],position=(s['x'],s['y']),precise=True)
             return atlas(folder,s.get('map'),a.get('target'),(s.get('x'),s.get('y')))
         elif op=='memory':
-            from adventure import CHANGES
-            writing=a.get('note') is not None or a.get('category') in CHANGES
+            from adventure import CHANGES,NOTE_CHANGES
+            writing=a.get('note') is not None or a.get('category') in CHANGES+NOTE_CHANGES
             if writing and (paused or owner!=a.get('source','agent')):
                 raise ValueError('暂停或接管期间不能写入任务与笔记')
             return adventure().query(a.get('category'),a.get('note'),a.get('target'))
@@ -328,7 +333,12 @@ def action(a,*,stride=False):
             if a.get('note'):
                 with p.open('a',encoding='utf8') as f:print(f"- [{e.frame}] {a['note']}",file=f)
             return dict(notes=p.read_text('utf8')[-3000:] if p.exists() else '')
-        elif op=='map':return dict(visited=sorted(seen))
+        elif op=='map':
+            from collections import Counter
+            target=a.get('target')
+            if target=='full':return dict(visited=sorted(seen))
+            if target:return dict(visited=sorted(p for p in seen if p[0]==target))
+            return dict(total=len(seen),counts=dict(Counter(p[0] for p in seen)))
         elif op in ('save','load'):
             slot=int(a.get('slot',1))
             if not 1<=slot<=99:raise ValueError('slot')
@@ -342,6 +352,7 @@ def action(a,*,stride=False):
                 e.save(folder/'auto.state')
         elif op not in ('observe','pause','resume'):raise ValueError('unknown action')
         s=state()|dict(paused=paused)
+        if op=='save':s.update(saved=True,slot=slot)
         if op=='observe':s.update(owner=owner,realtime=realtime)
         if op!='observe':
             record(a,s)

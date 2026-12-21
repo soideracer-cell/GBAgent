@@ -12,6 +12,8 @@ def select_option(initial, target, press, interrupted):
         after=press('B')
         stop='interrupted' if interrupted() else 'unchanged' if after.get('scene')=='bag' else 'sent'
         return dict(state=after,moves=0,stop=stop)
+    if scene in ('bag','bag_actions','shop_buy') and not initial.get('confirm'):
+        return select_inventory(initial,target,press,interrupted)
     if scene=='box_actions' and target=='放生':
         raise ValueError('放生需要在游戏画面中手动操作')
     if scene in ('storage','box_destination','box_jump'):
@@ -71,3 +73,63 @@ def select_option(initial, target, press, interrupted):
     state = press('A')
     stop = 'interrupted' if interrupted() else 'sent'
     return dict(state=state, moves=moves, stop=stop)
+
+
+def select_inventory(initial,target,press,interrupted):
+    """Choose one visible list entry, action or quantity. Never chain confirmations."""
+    state = initial
+    scene = initial['scene']
+    moves = 0
+    def result(stop):
+        return dict(state=state,moves=moves,stop=stop)
+    if not isinstance(target,str) or not target or initial.get('text_box') or initial.get('stable') is False:
+        return result('not_ready')
+    if scene=='bag' and (not initial.get('ready') or initial.get('bag_mode') not in (0,1)):
+        return result('not_ready')
+    columns = 1
+    field = 'cursor'
+    if scene=='shop_buy' and 'quantity' in initial:
+        if not target.isdecimal() or not 1<=int(target)<=99:
+            raise ValueError('请输入购买数量 1–99')
+        field = 'quantity'
+        goal = int(target)
+        options = range(100)
+    else:
+        if scene=='bag_actions':
+            field = 'action_cursor'
+            columns = initial.get('columns')
+            options = initial.get('options',[])
+            if columns not in (1,2) or target not in ('使用','取消','给予','查看标签'):
+                raise ValueError('请核对操作菜单，丢弃需手动操作')
+        else:
+            options = [i.get('name') for i in initial.get('items',[])]
+        if options.count(target)!=1:
+            raise ValueError('当前列表中没有唯一匹配项')
+        goal = options.index(target)
+    cursor = initial.get(field)
+    if type(cursor)!=int or not 0<=cursor<len(options) or (field=='quantity' and not cursor):
+        return result('not_ready')
+    guard = ['scene','pocket','bag_mode','items','options','columns','text_box','confirm','ready']
+    if field!='cursor':guard.append('cursor')
+    if field!='quantity':guard.append('quantity')
+    while cursor!=goal:
+        if interrupted():return result('interrupted')
+        if cursor//columns==goal//columns:
+            delta = 1 if cursor<goal else -1
+            key = 'RIGHT' if delta>0 else 'LEFT'
+        else:
+            delta = columns if cursor<goal else -columns
+            key = 'DOWN' if delta>0 else 'UP'
+            if field=='quantity':key = 'UP' if delta>0 else 'DOWN'
+        if not 0<=cursor+delta<len(options) or options[cursor+delta] is None:
+            return result('unsupported')
+        state = press(key)
+        moves += 1
+        if interrupted():return result('interrupted')
+        if state.get('stable') is False or any(state.get(k)!=initial.get(k) for k in guard):
+            return result('changed')
+        cursor += delta
+        if state.get(field)!=cursor:return result('cursor_mismatch')
+    if interrupted():return result('interrupted')
+    state = press('A')
+    return result('interrupted' if interrupted() else 'sent')

@@ -1,6 +1,6 @@
 import sys,json,os,urllib.request,urllib.error
 HELP = """gba.cmd <命令> [参数]   坐标为地图绝对坐标
-观察  observe | inspect | screenshot | look | map | atlas [reachable]
+观察  observe | inspect | screenshot | look | map [full|地图ID] | atlas [reachable]
 移动  plan X Y | walk X Y [--avoid-grass] | approach X Y | navigate 地图ID
 交流  talk [X Y] | advance | select 选项或招式 | type_name 名字 | set_clock HH:MM
 队伍  details [成员] | box_list | switch 成员 | reorder 成员 成员 | give_item 道具 成员 | take_item 成员
@@ -8,7 +8,7 @@ HELP = """gba.cmd <命令> [参数]   坐标为地图绝对坐标
 手动  press 按键 [帧数 松开帧数] | sequence UP RIGHT A | timeline WAIT:30
 记录  save 槽位 | load 槽位 | journal [内容] | memory [context|tasks|battles [地图或对手]|world]
 任务  memory goal|plan|task|promise 内容 | memory update ID 内容 | memory done|abandon|reopen ID
-笔记  memory fact|hypothesis|guide|training|review|failure|diary 内容
+笔记  memory fact|hypothesis|guide|training|review|failure|diary 内容 | memory edit ID 内容 | memory delete ID
 服务  start | open | stop | pause | resume | mcp   详见 AGENTS.md"""
 
 def call(**data):
@@ -39,10 +39,10 @@ def mcp():
                 'find_item exact bag name, type_name ASCII alphanumeric, set_clock HH:MM (all three leave confirmation); '
                 'details: optional member, opens party summary. box_list: scan current storage grid. '
                 'switch/take_item: member (unique name or #1-#6); give_item/use_item: target item and member (omit for balls); reorder: member and destination member in target. '
-                'navigate visited map ID; atlas reachable or map ID, omit for all links. map footprints. '
+                'navigate visited map ID; atlas reachable or map ID, omit for all links. map counts; target full or map ID for footprints. '
                 'press key e.g. A or B+RIGHT, frames 1-900 rest 0-300. sequence buttons up to 12 stops on events. '
                 'timeline steps e.g. UP:12 WAIT:1 unguarded, max 1200 frames. '
-                'save/load slot 1-99. journal read/append note. memory category context/tasks/battles (optional target)/world; write note goal/plan/task/promise/fact/hypothesis/guide/training/review/failure/diary; update + target ID + note, done/abandon/reopen + target ID.')
+                'save/load slot 1-99. journal read/append note. memory category context/tasks/battles (optional target)/world; write note goal/plan/task/promise/fact/hypothesis/guide/training/review/failure/diary; update + target ID + note, done/abandon/reopen + target ID. Notes: edit + target note ID + note, delete + target note ID.')
             reply['result']={'tools':[dict(name='gba',description=description,inputSchema=schema)]}
         elif method=='tools/call':
             try:
@@ -88,11 +88,11 @@ if __name__=='__main__':
         elif op=='memory' and a:
             category=a[0]
             opts=dict(category=category)
-            if category in ('done','abandon','reopen','update','battles'):
+            if category in ('done','abandon','reopen','update','battles','edit','delete'):
                 if len(a)>1:opts['target']=a[1]
-                if category=='update':opts['note']=' '.join(a[2:])
+                if category in ('update','edit'):opts['note']=' '.join(a[2:])
             elif len(a)>1:opts['note']=' '.join(a[1:])
-        elif op in ('atlas','navigate') and a:opts=dict(target=a[0])
+        elif op in ('atlas','navigate','map') and a:opts=dict(target=a[0])
         elif op in ('walk','plan','approach'):
             if len(a)<2 or a[2:] not in ([],['--avoid-grass']):sys.exit(op+' x y [--avoid-grass]')
             opts=dict(x=int(a[0]),y=int(a[1]),avoid_grass=len(a)==3)

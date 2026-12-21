@@ -9,7 +9,19 @@
 - DeepSeek 101（夜班 005）PowerShell 管道拒绝访问。本机开发终端的 gba.cmd --help 及隔离服务 python agent.py observe 管道、变量捕获正常。未在玩家环境复测，保留直接调用的绕过方式。
 - O-5 已在 observe 显示控制状态。双打手动选招和夜班 012 道具文字交互仍待优化。
 
+### DeepSeek 道馆后反馈
+
+- [ ] 战斗指令偶发 changed、打开背包 cursor_mismatch。延长输入前后等待，只比较决策相关字段，仍需原场景实玩。学招询问同样待复测。
+- [ ] 首次出道馆缺少实走边。手动下行后日志可规划双段路线，已补 no_recorded_path 和 unreachable_approach 提示。未推断未走过的反向连接。
+- [ ] Harness 回收子进程。README 已补辅助脚本同进程启动方法。出售数量仍需手动。
+
 ## 已修复
+
+### O-7 道馆后操作（Improve battle menus, memory corrections and compact game feedback）
+
+- [x] 扩展招式表、麻痹等队伍状态、存档回执、地图摘要、复盘修订和逻辑删除。隔离环境验证招式 461、状态转换、save、map 和笔记写入。旧笔记重放有单测。
+- [x] 背包和商店列表按名选择、已识别操作菜单、购买数量和分步确认。模拟状态回归，未跑真实交易。便携版支持 GBA_SPEED 启动倍速，运行中仍由观众控制。
+
 
 ### O-6 背包和状态提示（Close bags safely and report screen stability and advance limits）
 

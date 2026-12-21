@@ -20,6 +20,19 @@ class AdventureTest(unittest.TestCase):
         self.folder = Path(tmp.name)
         self.book = Adventure(self.folder)
 
+    def test_correct_legacy_review(self):
+        path=self.folder/'plans.jsonl'
+        path.write_text(json.dumps(dict(category='review',note='..',map='A'))+'\n')
+        b=Adventure(self.folder)
+        b.query('edit','corrected','1')
+        self.assertEqual(Adventure(self.folder).last_note['A',None]['note'],'corrected')
+        b.query('delete',target='1')
+        self.assertEqual(b.query('review','new')['entry']['note_id'],2)
+        replay=Adventure(self.folder)
+        self.assertNotIn(('A',None),replay.last_note)
+        self.assertEqual([n['note'] for n in replay.notes],['new'])
+        with self.assertRaises(ValueError):replay.query('delete',target='1')
+
     def start(self):
         self.book.ingest(dict(op='advance',dialogue=['与馆主甲的\n对战开始了。']),battle())
 

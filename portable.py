@@ -25,7 +25,9 @@ def start():
         if not path.is_file():
             raise RuntimeError('请先将自己的 ROM 放到 data 文件夹并命名为 game.gba')
         env=os.environ.copy()
-        env.update(GBA_PORT='0',GBA_PROFILE='',GBA_SPEED='1',GBA_INSTANCE=identity)
+        speed=env.get('GBA_SPEED','1')
+        if speed not in ('1','2','4'):raise ValueError('GBA_SPEED 应为 1、2 或 4')
+        env.update(GBA_PORT='0',GBA_PROFILE='',GBA_SPEED=speed,GBA_INSTANCE=identity)
         with open('data/session.log','wb') as log:
             proc=subprocess.Popen([sys.executable,'-B','-X','utf8','server.py'],env=env,
                 stdin=subprocess.DEVNULL,stdout=log,stderr=log,creationflags=subprocess.CREATE_NO_WINDOW)

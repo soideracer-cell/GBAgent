@@ -13,6 +13,28 @@ class MenuTests(unittest.TestCase):
             return after[len(self.keys)-1]
         return select_option(self.state, target, press, interrupted)
 
+    def test_inventory_selection(self):
+        self.state=dict(scene='bag',ready=True,bag_mode=1,cursor=0,
+                        items=[dict(name='疗伤药'),dict(name='防御盾')])
+        actions=dict(scene='bag_actions',columns=1,options=['使用','取消'],action_cursor=1)
+        self.assertEqual(self.select([dict(self.state,cursor=1),actions],'防御盾')['stop'],'sent')
+        self.assertEqual(self.keys,['DOWN','A'])
+        self.keys.clear()
+        self.state=actions
+        self.select([dict(actions,action_cursor=0),dict(scene='battle')],'使用')
+        self.assertEqual(self.keys,['UP','A'])
+
+    def test_shop_quantity_stops_before_confirmation(self):
+        self.state=dict(scene='shop_buy',cursor=0,quantity=1)
+        confirm=dict(scene='shop_buy',confirm=['是','否'],confirm_cursor=0)
+        self.assertEqual(self.select([dict(self.state,quantity=2),confirm],'2')['state'],confirm)
+        self.assertEqual(self.keys,['UP','A'])
+
+    def test_shop_changed_list(self):
+        self.state=dict(scene='shop_buy',cursor=0,items=[dict(name='a'),dict(name='b')])
+        self.assertEqual(self.select([dict(self.state,cursor=1,items=[])],'b')['stop'],'changed')
+        self.assertEqual(self.keys,['DOWN'])
+
     def test_changed_question_does_not_confirm(self):
         self.state=dict(scene='choice',options=['是','否'],cursor=0,prompt='保存游戏进度')
         result=self.select([dict(self.state,cursor=1,prompt='覆盖原有进度吗？')],'否')

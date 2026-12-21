@@ -31,7 +31,7 @@ def stable_screen(s):
 
 def compact(state,detail=False):
     scene=state.get('scene','unknown')
-    out={'scene':scene,**pick(state,'stable')}
+    out={'scene':scene,**pick(state,'stable saved slot')}
     if state.get('paused'):out['paused']=True
     if detail:out.update(pick(state,'frame profile'))
     if 'owner' in state:out.update(pick(state,'frame owner realtime paused'))
@@ -52,7 +52,7 @@ def compact(state,detail=False):
         out['items']=items if detail else [pick(item,'name count') for item in items[i:i+7]]
         if len(items)>len(out['items']):out.update(offset=i,total=len(items))
     if scene in ('party','party_actions'):
-        out['party']=[pick(m,'name level hp max_hp status_bits') for m in state.get('party',[])]
+        out['party']=[pick(m,'name level hp max_hp status_bits status') for m in state.get('party',[])]
     if scene=='summary':out.update(pick(state,'member member_index moves new_move exp ready'))
     if scene=='evolution':out.update(pick(state,'text_box'))
     if scene in ('storage','box_actions','box_exit','box_destination','box_header','box_jump'):

@@ -7,6 +7,7 @@ from threading import RLock
 TASKS = ('goal', 'plan', 'task', 'promise')
 NOTES = ('fact', 'hypothesis', 'guide', 'training', 'failure', 'review', 'diary')
 CHANGES = ('update', 'done', 'abandon', 'reopen')
+NOTE_CHANGES = ('edit','delete')
 MILESTONES = {'defeat', 'badge', 'restore', 'team', 'evolution', 'victory', 'capture'}
 TRAINER = re.compile(r'与([^。！？]{1,24})的对战开始')
 MOVE = re.compile(r'([^。！？]{1,20}?)使用(?:了)?([^。！？]{1,16})[！!。]')
@@ -52,6 +53,7 @@ class Adventure:
         self.hinted = set()
         self.tasks = {}
         self.notes = []
+        self.note_seq = 0
         self.pending = []
         self.skipped = 0
         self.replaying = True
@@ -257,11 +259,28 @@ class Adventure:
                 task['note'] = row['note']
             else:
                 task['status'] = {'done':'done','abandon':'abandoned','reopen':'active'}[category]
+        elif category in NOTE_CHANGES:
+            item = next((n for n in self.notes if n['note_id']==row.get('note_id')),None)
+            if item is None:
+                self.skipped += 1
+            elif category=='edit':
+                item['note'] = row['note']
+            else:
+                self.notes.remove(item)
+                self.last_note.clear()
+                for n in self.notes:
+                    self._index_note(n)
         else:
+            self.note_seq += 1
+            row['note_id'] = self.note_seq
             self.notes.append(row)
-            if category in ('failure','review','guide','fact') and row.get('map'):
-                self.last_note[row['map'],row.get('enemy')] = row
-                self.last_note[row['map'],None] = row
+            self._index_note(row)
+
+    def _index_note(self,row):
+        category = row.get('category','fact')
+        if category in ('failure','review','guide','fact') and row.get('map'):
+            self.last_note[row['map'],row.get('enemy')] = row
+            self.last_note[row['map'],None] = row
 
     def publish_brief(self):
         # Optional local reader for the desktop diary. Never copy the vault,
@@ -285,16 +304,20 @@ class Adventure:
 
     def _write(self, category, note, target):
         note = (note or '').strip()
-        if category not in TASKS+NOTES+CHANGES:
+        if category not in TASKS+NOTES+CHANGES+NOTE_CHANGES:
             raise ValueError('未知记忆分类')
         row = dict(category=category,note=note,map=self.location,frame=self.frame)
-        if category in CHANGES:
+        if category in NOTE_CHANGES:
+            if not str(target).isdecimal() or not any(n['note_id']==int(target) for n in self.notes):
+                raise ValueError('需要已有笔记的 note_id')
+            row['note_id'] = int(target)
+        elif category in CHANGES:
             if not str(target).isdecimal() or int(target) not in self.tasks:
                 raise ValueError('需要已有任务的编号')
             row['id'] = int(target)
         elif category in TASKS:
             row['id'] = max(self.tasks,default=0)+1
-        if category in TASKS+NOTES+('update',) and not 1<=len(note)<=500:
+        if category in TASKS+NOTES+('update','edit') and not 1<=len(note)<=500:
             raise ValueError('请提供 1–500 字的记录')
         if category in ('review','failure'):
             last = self.last_defeat
@@ -315,7 +338,7 @@ class Adventure:
 
     def query(self,category=None,note=None,target=None):
         with self.lock:
-            if note is not None or category in CHANGES:
+            if note is not None or category in CHANGES+NOTE_CHANGES:
                 return self._write(category,note,target)
             active = [dict(t) for t in self.tasks.values() if t['status']=='active']
             if category=='tasks':

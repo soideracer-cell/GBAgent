@@ -43,7 +43,8 @@ def navigate(folder, seen, state, target, refresh, press, interrupted):
     try:
         legs = atlas(folder, state['map'], target, position(state), precise=True)['legs']
     except ValueError:
-        return result('no_route')
+        return dict(result('no_route'),reason='no_recorded_path',
+                    hint='尚无连通的实走记录。手动走过出口后可再次导航。')
     visited = set()
     for leg in legs[:MAX_LEGS]:
         goal = tuple(leg['approach'])
@@ -59,7 +60,7 @@ def navigate(folder, seen, state, target, refresh, press, interrupted):
             grid = refresh(state)
             point = waypoint(state, grid, goal, seen)
             if point is None:
-                return result('no_route')
+                return dict(result('no_route'),reason='unreachable_approach',approach=goal)
             segment = travel(state, grid, point, False, refresh, press, interrupted,
                              limit=min(12, MAX_STEPS-steps))
             steps += len(segment['attempted'])

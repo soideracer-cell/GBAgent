@@ -14,7 +14,7 @@
 ## 探索与对话
 - look 显示附近地图。objects 是人物或物体的绝对坐标。选好后用 `talk 9 6` 接近并交互一次。目标移动就重新 look。已面向目标用 talk，只想走近并面向它用 `approach 9 6`。
 - `plan 9 7` 规划，`walk 9 7` 行走。同图可走到视野外已知坐标，walk、approach 最多 48 步。no_route 看 reason，limit 核对位置后可续走，transitioned 表示已过图。三者可加 --avoid-grass（MCP 用 avoid_grass=true）绕开 G 草丛，仍可能遇敌。
-- `atlas reachable` 查已知可达地图，`navigate 1.1` 沿已记录路线返回，最多 24 步、3 次切图。no_route 时自行探索。atlas 查看连接，map 查看全部足迹。
+- `atlas reachable` 查已知可达地图，`navigate 1.1` 沿已记录路线返回，最多 24 步、3 次切图。no_route 时自行探索。atlas 查看连接，map 查各地图足迹数，map 1.1 查单图，map full 查全部坐标。
 - 对话用 advance，读 dialogue、stop 和 state。limit 时检查状态再续。choice 看问题和 options 后决定。field、no_dialogue 或 dialogue_complete 时别补按 A。last_text 可能是历史，printing 不代表等按键。text_box 为 page_wait 表示等翻页，end_wait 等收尾，unknown 无法判断。
 
 ## 决策与操作
@@ -25,9 +25,9 @@
 - 地图、主菜单或普通队伍页用 details 查看全队招式、PP、累计经验，details 索罗亚 只查一位（MCP 用 member）。read 后停在概况页。
 - 精灵中心电脑按 options 进入仓库。在存放精灵或取出精灵模式，用 select 名字或 select "#2" 打开操作菜单，核对 selected 后 select 存放、select 盒子1，或 select 取出。area=box 时 box_list 查当前盒等级并复位光标。slot 从 1 起，box_exit 问是否继续操作。放生仅手动。
 - stable 表示当前界面已识别且没有检测到过渡，不代表可以盲按 A。advance 遇 limit 先读 reason，no_visible_change、unrecognized_prompt 或 stalled 先截图。
-- 地图或战斗背包列表用 select 合上背包 退出。背包用 `find_item 疗伤药`，found 只定位。按 A 后看 action_cursor 和选项。电脑 pc_discard 是丢弃，pc_withdraw 是取出，先核对。
+- 地图或战斗背包列表用 select 合上背包 退出。背包和商店当前列表可 select 物品名，操作菜单可 select 使用 或 select 取消。购买出现 quantity 时 select 2 设置并提交数量，核对确认框后再选是或否。背包用 `find_item 疗伤药`，found 只定位。按 A 后看 action_cursor 和选项。电脑 pc_discard 是丢弃，pc_withdraw 是取出，先核对。
 - encounter 或战斗动画用 advance。单打指令或招式阶段可 `select 利爪`，只用一次并等到决策或上限。双打、目标自行判断。战后重新定位。
 - 保存与覆盖是两次独立确认，saving 用 advance。进化 evolution 用 advance，学招询问用 select 是或否，summary 对照 moves、new_move 和 cursor 后手动选招，A 可能直接覆盖。gift_message 按 A 关闭。
 - naming 就绪后用 `type_name Luna7`，按 capacity 限长，英文字母和数字，已有内容须为目标前缀。核对后按 START 移到 OK，输满会自动移到 OK，再按 A。调钟用 `set_clock 14:35`，核对后按 A 再选是或否。
 - `press RIGHT 11 19` 按住 11 帧松开 19 帧，数字可省略。支持 A B L R START SELECT 四方向和 B+RIGHT。`sequence UP RIGHT A` 最多 12 键，遇事件提前停，地图按 A 后停。MCP 用 buttons 数组。`timeline B+RIGHT:20 WAIT:2` 用 steps 数组，无事件保护。
-- 按键自动保存。`save 1` 新建槽位（1–99），`load 1` 读档，未经用户要求不回档。journal 读日记，后接引号内文字追加。
+- 按键自动保存。`save 1` 新建槽位（1–99），`load 1` 读档，未经用户要求不回档。成功时 save 返回 saved 和 slot。memory review 查复盘的 note_id，memory edit 编号 "新内容" 修订笔记，memory delete 编号 移除笔记。journal 读日记，后接引号内文字追加。

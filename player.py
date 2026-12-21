@@ -8,9 +8,10 @@ def read(b,i,fmt='I'):
 def move_name(e,m):
     if not hasattr(e,'move_names'):
         with e.path.open('rb') as f:
-            f.seek(0x31977c)
-            e.move_names=f.read(13*355)
-    return chinese(e.move_names[m*13:m*13+13]) if 0<m<355 else None
+            # EX+ DP relocated the 13-byte records, including the expanded set.
+            f.seek(0x1902000)
+            e.move_names=f.read(13*472)
+    return chinese(e.move_names[m*13:m*13+13]) if 0<m<472 else None
 
 def moves(e,r,p,q):
     out=[]
@@ -19,11 +20,17 @@ def moves(e,r,p,q):
             name=move_name(e,m)
             out.append(dict(id=m,name=name,pp=r[q+i]))
     return out
+def status_name(bits):
+    if bits & 7:return '睡眠'
+    for mask,name in ((128,'剧毒'),(8,'中毒'),(16,'灼伤'),(32,'冰冻'),(64,'麻痹')):
+        if bits & mask:return name
+    return '异常' if bits else '正常'
+
 def member(r,p):
     level=r[p+84]
     stats=struct.unpack_from('<7H',r,p+86)
     if 0<level<=100 and stats[0]<=stats[1]<=999 and stats[1]:
-        return dict(name=chinese(r[p+8:p+18]),level=level,status_bits=read(r,p+80),
+        return dict(name=chinese(r[p+8:p+18]),level=level,status_bits=read(r,p+80),status=status_name(read(r,p+80)),
                     **dict(zip('hp max_hp attack defense speed sp_attack sp_defense'.split(),stats)))
 def battler(r,p):
     return dict(name=chinese(r[p+48:p+58]),level=r[p+42],hp=read(r,p+40,'H'),max_hp=read(r,p+44,'H'))
