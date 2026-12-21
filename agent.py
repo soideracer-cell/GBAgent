@@ -12,7 +12,9 @@ HELP = """gba.cmd <命令> [参数]   坐标为地图绝对坐标
 def call(**data):
     req=urllib.request.Request('http://127.0.0.1:'+os.getenv('GBA_PORT','8769')+'/',json.dumps(data).encode(),{'X-GBA':'local'})
     try:
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req,timeout=40) as r:return json.load(r)
+        # Evolution can use 2400 frames at normal speed, plus rendering/IO.
+        timeout=65 if data.get('op') in ('advance','select') else 40
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req,timeout=timeout) as r:return json.load(r)
     except urllib.error.HTTPError as err:raise ValueError(json.load(err)['error'])
 def mcp():
     ops='observe inspect talk advance select type_name set_clock find_item switch use_item give_item take_item reorder sequence press timeline journal memory map atlas navigate look plan walk approach save load screenshot pause resume'.split()

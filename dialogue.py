@@ -14,7 +14,7 @@ def append_text(lines, line):
 
 
 def converse(op, initial, step, interrupted, *, resumed=False):
-    if op=='advance' and initial.get('scene') in ('battle','encounter','battle_return','field_return'):
+    if op=='advance' and initial.get('scene') in ('battle','encounter','battle_return','field_return','evolution','saving','summary_transition'):
         from battle_actions import advance_battle
         return advance_battle(initial, step, interrupted)
     state = initial

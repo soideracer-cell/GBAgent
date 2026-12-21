@@ -5,15 +5,18 @@ from emerald import chinese
 from engine import c
 def read(b,i,fmt='I'):
     return struct.unpack_from('<'+fmt,b,i)[0]
-def moves(e,r,p,q):
+def move_name(e,m):
     if not hasattr(e,'move_names'):
         with e.path.open('rb') as f:
             f.seek(0x31977c)
             e.move_names=f.read(13*355)
+    return chinese(e.move_names[m*13:m*13+13]) if 0<m<355 else None
+
+def moves(e,r,p,q):
     out=[]
     for i,m in enumerate(struct.unpack_from('<4H',r,p)):
         if m:
-            name=chinese(e.move_names[m*13:m*13+13]) if m<355 else None
+            name=move_name(e,m)
             out.append(dict(id=m,name=name,pp=r[q+i]))
     return out
 def member(r,p):
@@ -57,8 +60,29 @@ def view(e,r,s):
     if cb==0x8085e51 and 0x80b05f1 in tasks:
         s.update(scene='encounter')
         return
-    if cb in (0x80860c9,0x80860f5):
+    if cb in (0x80860c9,0x80860f5,0x80861cd):
         s.update(scene='field_return')
+        return
+    if cb==0x81bfae5:
+        s.update(scene='summary_transition')
+        return
+    if cb==0x813e3a5 and 0x813e571 in tasks:
+        task=next(j for j in range(0x5e00,0x6080,40) if iw[j+4] and read(iw,j)==0x813e571)
+        s.update(scene='evolution',text_box='animation')
+        end=read(r,0x201b0)-0x2000000
+        stage=read(iw,task+8,'H')
+        start=0x21fc4 if 0x21fc4<end<=0x223ac else 0x22e2c
+        if stage>1 and start<end<=0x22fec and (start==0x21fc4 or stage>=15):
+            text=chinese(r[start:end]).strip()
+            active,phase=r[0x201cb:0x201cd]
+            s.update(last_text=text,printing=active==1 and phase==0)
+            if active==1 and (phase,r[end-1]) in ((2,0xfb),(3,0xfa)):
+                s['text_box']='page_wait'
+            # Evolution uses the battle cursor but a distinct task/substate.
+            if (stage==22 and read(iw,task+20,'H')==4 and not active
+                    and r[0x24333]<2 and text.endswith(('？','?'))):
+                s.update(scene='choice',text_box='choice',prompt=text,learning=True,
+                         options=['是','否'],cursor=r[0x24333])
         return
     if cb==0x8038421:
         double=bool(read(r,0x22fec)&1)
@@ -89,7 +113,9 @@ def view(e,r,s):
                 prompt=text.replace('\n','')
                 if (not double and not b['text_active'] and r[0x24333]<2 and
                     ((opcode==bytes([0x67]) and '替换精灵' in prompt) or
-                     (opcode==bytes([0xf3]) and '昵称' in prompt))):
+                     (opcode==bytes([0xf3]) and '昵称' in prompt) or
+                     (opcode==b'\x5a' and '删除一个技能' in prompt) or
+                     (opcode==b'\x5b' and '放弃习得' in prompt))):
                     b.update(phase='询问',prompt=text,options=['是','否'],cursor=r[0x24333])
                 elif active is None and b['text_active'] and b.get('page_wait') and text.endswith(('？','?')):
                     b.update(phase='询问',prompt=text)
@@ -108,9 +134,14 @@ def view(e,r,s):
     if 0x809fa35 in tasks:
         # The start menu task survives while nested save prompts own input.
         handler=read(iw,0x5df4)
-        if handler==0x809fe45 and read(r,0x3761c)==0x80a0109 and r[0x3cd92]<2:
-            s.update(scene='choice',text_box='choice',prompt='保存游戏进度',
+        save_step=read(r,0x3761c)
+        prompts={0x80a0109:'保存游戏进度',0x80a01ed:'覆盖原有进度吗？'}
+        if handler==0x809fe45 and save_step in prompts and r[0x3cd92]<2:
+            s.update(scene='choice',text_box='choice',prompt=prompts[save_step],
                      options=['是','否'],cursor=r[0x3cd92])
+            return
+        if handler==0x809fe45 and save_step in (0x80a017d,0x80a01d1,0x80a0235,0x80a024d,0x80a02b1,0x80a02d9):
+            s.update(scene='saving')
             return
         if handler!=0x809fac5:
             s.update(scene='menu_transition')
@@ -138,10 +169,15 @@ def view(e,r,s):
     if cb==0x81bfab5:
         s.update(scene='summary')
         # The summary screen allocates at a different offset in battle.
-        base=read(r,0x3cec4)-0x2000000
-        if 0<=base<len(r)-0x40c0 and read(r,base)==0x20244ec:
+        base=read(r,0x3cf1c)-0x2000000
+        if not (0<=base<=len(r)-0x40c7 and read(r,base)==0x20244ec):
+            base=read(r,0x3cec4)-0x2000000
+        if 0<=base<=len(r)-0x40c7 and read(r,base)==0x20244ec:
             s.update(page=r[base+0x40c0],member=member(r,base+12),
                      moves=moves(e,r,base+0x84,base+0x8c))
+            if 0x81c174d in tasks and r[base+0x40c6]<=4:
+                ident=read(r,base+0x40c4,'H')
+                s.update(cursor=r[base+0x40c6],new_move=dict(id=ident,name=move_name(e,ident)))
         return
     if cb==0x81aad5d:
         s.update(scene='bag')

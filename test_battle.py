@@ -27,6 +27,41 @@ class BattleTests(unittest.TestCase):
         self.assertEqual(advance_battle(panel,step,lambda:False)['stop'],'decision')
         self.assertEqual(keys.count('A'),2)
 
+    def test_evolution_waits_then_stops_at_choice(self):
+        animation=dict(scene='evolution',text_box='animation')
+        page=dict(animation,text_box='page_wait',last_text='进化成功')
+        choice=dict(scene='choice',options=['是','否'])
+        frames=iter([animation]*1801+[page]*3+[choice])
+        keys=[]
+        def step(key):
+            keys.append(key)
+            return next(frames)
+        result=advance_battle(animation,step,lambda:False)
+        self.assertEqual(result['state'],choice)
+        self.assertEqual(result['dialogue'],['进化成功'])
+        self.assertEqual([k for k in keys if k],['A'])
+
+    def test_save_never_confirms_overwrite(self):
+        choice=dict(scene='choice',prompt='覆盖原有进度吗？')
+        def step(key):
+            self.assertEqual(key,'')
+            return choice
+        self.assertEqual(advance_battle(dict(scene='saving'),step,lambda:False)['state'],choice)
+
+    def test_command_draw_frame(self):
+        command=dict(scene='battle',battle=dict(phase='指令'))
+        wait=dict(scene='battle',battle=dict(phase='等待或战斗文本'))
+        keys=[]
+        def step(key):
+            keys.append(key)
+            return command
+        self.assertEqual(advance_battle(wait,step,lambda:False)['state'],command)
+        self.assertEqual(keys,['',''])
+
+    def test_gender_symbols(self):
+        from emerald import chinese
+        self.assertEqual(chinese(bytes.fromhex('b6 b5 ff')),'♀♂')
+
     def test_control_codes(self):
         from emerald import chinese
         self.assertEqual(chinese(bytes.fromhex('a7 a5 b7 fc 0a fc 0b 60 01 ff')),'64元')

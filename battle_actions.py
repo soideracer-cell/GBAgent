@@ -31,10 +31,41 @@ def advance_battle(state, step, interrupted):
             returning+=1
             elapsed+=1
             continue
+        if state.get('scene') in ('evolution','saving','summary_transition'):
+            if state['scene']=='saving':
+                # The map reappears before START accepts input again.
+                returning=1
+            limit=2400 if state['scene']=='evolution' else 900
+            if elapsed>=limit or turns>=12:
+                stop='limit'
+                break
+            text=state.get('last_text','')
+            if text and not state.get('printing') and text!=previous:
+                lines.append(text)
+                previous=text
+            waiting=waiting+1 if state.get('text_box')=='page_wait' else 0
+            if waiting>30:
+                stop='stalled'
+                break
+            key='A' if waiting==3 else ''
+            turns+=bool(key)
+            state=step(key)
+            elapsed+=1
+            continue
         if state.get('scene') != 'battle':
             stop = state.get('scene', 'unknown')
             break
         if battle.get('phase') != '等待或战斗文本':
+            # The callback changes one video frame before the menu is drawn.
+            if elapsed and battle.get('phase')=='指令':
+                state=step('')
+                elapsed+=1
+                if interrupted():
+                    stop='interrupted'
+                    break
+                if state.get('battle',{}).get('phase')!='指令':
+                    stop='changed'
+                    break
             stop = 'decision'
             break
         text = state.get('last_text', '')

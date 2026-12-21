@@ -15,6 +15,7 @@ def compact(state,detail=False):
     out={'scene':scene}
     if state.get('paused'):out['paused']=True
     if detail:out.update(pick(state,'frame profile'))
+    if 'owner' in state:out.update(pick(state,'frame owner realtime paused'))
     if scene in ('field','dialogue','choice','encounter'):
         out.update(pick(state,'map x y facing text_box'))
     if state.get('new_text') or (scene!='field' and state.get('last_text')):
@@ -33,10 +34,11 @@ def compact(state,detail=False):
         if len(items)>len(out['items']):out.update(offset=i,total=len(items))
     if scene in ('party','party_actions'):
         out['party']=[pick(m,'name level hp max_hp status_bits') for m in state.get('party',[])]
-    if scene=='summary':out.update(pick(state,'member moves'))
+    if scene=='summary':out.update(pick(state,'member moves new_move'))
+    if scene=='evolution':out.update(pick(state,'text_box'))
     if 'battle' in state:
         b=state['battle']
-        v=pick(b,'phase options cursor target target_is_ally page_wait level_panel')
+        v=pick(b,'phase prompt options cursor target target_is_ally page_wait level_panel')
         if b.get('slots'):
             v.update(pick(b,'double active allies opponents'))
             v['slots']=[pick(m,'name level hp max_hp') if i in b.get('allies',[0,2]) else enemy(m)
@@ -62,5 +64,5 @@ def present(op,result):
                 view.pop('last_text',None)
                 view.pop('speaker',None)
         return {**result,'state':view}
-    if 'frame' in result:return compact(result,op=='inspect')
+    if 'frame' in result and op!='screenshot':return compact(result,op=='inspect')
     return result

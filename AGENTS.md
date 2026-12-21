@@ -22,7 +22,8 @@
 - START 打开菜单，光标从 0 起。主菜单、是非框、卧室电脑主菜单和道具菜单、列出 options 的队伍操作菜单用 `select 背包` 等完整名称。sent 表示已按一次确认，先核对结果。
 - 单打指令页用 `switch 拉鲁拉丝`、`use_item 疗伤药 小火猴`、`use_item 精灵球`。地图上可用常用药、`give_item 奇迹果 小火猴`、`take_item 小火猴`、`reorder 小火猴 拉鲁拉丝`（交换位置）。成员同名时用带引号的 "#2"（第 2 位）。MCP 用 member 指定成员，target 指定物品或交换对象。sent 只表示已按确认，遇到替换、招式选择或提示请先核对，必要时截图。
 - 背包用 `find_item 疗伤药`，found 只定位。按 A 后看 action_cursor 和选项。电脑 pc_discard 是丢弃，pc_withdraw 是取出，先核对。
-- encounter 或战斗动画用 advance。单打指令或招式阶段可 `select 利爪`，只用一次并等到决策或上限。双打、目标、学习招式自行判断。战后重新定位。
+- encounter 或战斗动画用 advance。单打指令或招式阶段可 `select 利爪`，只用一次并等到决策或上限。双打、目标自行判断。战后重新定位。
+- 保存与覆盖是两次独立确认，saving 用 advance。进化 evolution 用 advance，学招询问用 select 是或否，summary 对照 moves、new_move 和 cursor 后手动选招，A 可能直接覆盖。gift_message 按 A 关闭。
 - naming 就绪后用 `type_name Luna7`，按 capacity 限长，英文字母和数字，已有内容须为目标前缀。核对后按 START 移到 OK，输满会自动移到 OK，再按 A。调钟用 `set_clock 14:35`，核对后按 A 再选是或否。
 - `press RIGHT 11 19` 按住 11 帧松开 19 帧，数字可省略。支持 A B L R START SELECT 四方向和 B+RIGHT。`sequence UP RIGHT A` 最多 12 键，遇事件提前停，地图按 A 后停。MCP 用 buttons 数组。`timeline B+RIGHT:20 WAIT:2` 用 steps 数组，无事件保护。
 - 按键自动保存。`save 1` 新建槽位（1–99），`load 1` 读档，未经用户要求不回档。journal 读日记，后接引号内文字追加。

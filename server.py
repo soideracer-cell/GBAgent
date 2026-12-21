@@ -23,8 +23,7 @@ def idle_frames():
             active=realtime and not paused and owner=='agent'
             if active:
                 e.step()
-                if e.frame%6==0:
-                    state()
+                state()
             elif live_state is not None and live_state.get('frame')!=e.frame:
                 state()
         now=time.perf_counter()
@@ -87,7 +86,7 @@ def action(a):
                 raise ValueError('请等待观战端恢复运行')
             paused=human_pause=False
         elif op=='inspect':
-            return state()|dict(paused=paused)
+            return state()|dict(paused=paused,owner=owner,realtime=realtime)
         elif op in ('talk','advance','type_name','set_clock','find_item',*TEAM_OPS):
             from dialogue import converse
             if paused:raise ValueError('paused')
@@ -154,7 +153,7 @@ def action(a):
                 rest=40 if initial.get('prompt')=='角色' else 8
                 if key=='A':
                     rest=65 if initial['scene'] in ('menu','main_menu','party_actions') else 24
-                    if initial.get('battle',{}).get('phase')=='询问':rest=90
+                    if initial.get('battle',{}).get('phase')=='询问' or initial.get('learning'):rest=100
                 return action(dict(op='press',source=a.get('source','agent'),
                                    key=key,frames=1,rest=rest))
             result=select_option(initial,a.get('target'),press_option,
@@ -236,19 +235,24 @@ def action(a):
                     if paused or interrupt.is_set():break
                     tick(key)
                     elapsed+=1
-                    if elapsed%8==1:state()
+                    state()
                 if paused or interrupt.is_set():break
             if op=='press' and not paused and not interrupt.is_set():
                 # Wait for known transitions only. Raw timeline remains frame-exact.
                 menu_return=start_state.get('scene') in ('party','bag') and a.get('key')=='B'
                 warp_started=False
+                save_return=0
                 for _ in range(160):
                     current=state()
                     shop=current.get('scene')=='shop_buy' and current.get('text_box')=='opening'
                     returning=menu_return and current.get('scene') in ('field','field_return','menu_transition')
                     warp_started=warp_started or current.get('warping',False)
                     warp=current.get('warping') or (warp_started and current.get('scene') in ('special','intro_or_transition'))
-                    if paused or interrupt.is_set() or not (shop or returning or warp):break
+                    if current.get('scene')=='saving':save_return=48
+                    elif current.get('scene')=='field' and save_return:save_return-=1
+                    else:save_return=0
+                    if paused or interrupt.is_set() or not (shop or returning or warp or save_return
+                            or current.get('scene')=='summary_transition'):break
                     tick('')
             e.save(folder/'auto.state')
         elif op=='screenshot':
@@ -261,7 +265,7 @@ def action(a):
             p=folder/f'frame-{e.frame}.png'
             if e.image is None:raise ValueError('advance one frame first')
             e.image.save(p)
-            return dict(path=str(p))
+            return dict(path=str(p),frame=e.frame)
         elif op=='journal':
             p=folder/'journal.md'
             if a.get('note'):
@@ -281,6 +285,7 @@ def action(a):
                 e.save(folder/'auto.state')
         elif op not in ('observe','pause','resume'):raise ValueError('unknown action')
         s=state()|dict(paused=paused)
+        if op=='observe':s.update(owner=owner,realtime=realtime)
         if op!='observe':
             record(a,s)
             history.append(dict(action=a,state=s))
@@ -324,7 +329,8 @@ class Handler(BaseHTTPRequestHandler):
             if e.image:e.image.save(buf,'PNG')
             return self.reply(buf.getvalue(),'image/png')
         if self.path=='/status':
-            return self.reply(dict(frame=e.frame,realtime=realtime,paused=paused,state=live_state,events=history[:],visited=len(seen),profile=profile,speed=speed,owner=owner,audio=e.audio_id,rate=e.rate))
+            snapshot=live_state
+            return self.reply(dict(frame=snapshot['frame'] if snapshot else e.frame,realtime=realtime,paused=paused,state=snapshot,events=history[:],visited=len(seen),profile=profile,speed=speed,owner=owner,audio=e.audio_id,rate=e.rate))
         self.send_error(404)
     def do_POST(self):
         global paused,realtime

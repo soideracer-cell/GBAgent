@@ -79,7 +79,15 @@ def shopping(r,iw,s,tasks,cb):
         for offset in range(0x5e00,0x6080,40):
             if iw[offset+4] and unpack_from('<I',iw,offset)[0]==0x80e0d89:
                 s['quantity']=unpack_from('<H',iw,offset+10)[0]
-        if 0x8121f3d in tasks:s.update(text_box='opening')
+        if 0x8121f3d in tasks:
+            s.update(text_box='opening')
+            # The shop window has its own printer. Wait for its button control.
+            end=unpack_from('<I',r,0x20264)[0]-0x2000000
+            if (0x21fc4<end<=0x223ac and r[0x2027f:0x20281]==b'\x01\x01'
+                    and r[end-2:end]==b'\xfc\x09'):
+                text=chinese(r[0x21fc4:end])
+                if '赠送' in text and '纪念球' in text:
+                    s.update(text_box='gift_message',last_text=text)
         elif 0x8121fdd in tasks:
             s.update(confirm=['是','否'],confirm_cursor=r[0x3cd92])
         elif 0x80e100d in tasks:s.update(text_box='purchase_message')

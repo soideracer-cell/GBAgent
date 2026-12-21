@@ -45,7 +45,8 @@ def select_option(initial, target, press, interrupted):
         cursor += delta
         if interrupted():
             return dict(state=state, moves=moves, stop='interrupted')
-        if state.get('scene') != scene or state.get('options') != options:
+        if (state.get('scene') != scene or state.get('options') != options
+                or state.get('prompt') != initial.get('prompt')):
             return dict(state=state, moves=moves, stop='changed')
         if state.get(cursor_field) != cursor:
             return dict(state=state, moves=moves, stop='cursor_mismatch')

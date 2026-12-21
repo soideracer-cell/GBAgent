@@ -13,6 +13,12 @@ class MenuTests(unittest.TestCase):
             return after[len(self.keys)-1]
         return select_option(self.state, target, press, interrupted)
 
+    def test_changed_question_does_not_confirm(self):
+        self.state=dict(scene='choice',options=['是','否'],cursor=0,prompt='保存游戏进度')
+        result=self.select([dict(self.state,cursor=1,prompt='覆盖原有进度吗？')],'否')
+        self.assertEqual(result['stop'],'changed')
+        self.assertEqual(self.keys,['DOWN'])
+
     def test_shop_confirmation(self):
         self.state=dict(scene='shop_buy',confirm=['是','否'],confirm_cursor=0,cursor=5)
         after=dict(scene='shop_buy',cursor=5)
