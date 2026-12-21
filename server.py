@@ -59,7 +59,7 @@ def tick(key):
     e.step(key)
     if speed:time.sleep(max(0,1/(60*speed)-(time.monotonic()-start)))
 
-TEAM_OPS=('switch','use_item','give_item','take_item','reorder')
+TEAM_OPS=('details','box_list','switch','use_item','give_item','take_item','reorder')
 
 def action(a,*,stride=False):
     global paused,owner,speed,human_pause
@@ -95,7 +95,10 @@ def action(a,*,stride=False):
                 return state()
             def interrupted():
                 return paused or interrupt.is_set()
-            if op in TEAM_OPS:
+            if op=='box_list':
+                from storage import scan_box
+                result=scan_box(state(),step,interrupted)
+            elif op in TEAM_OPS:
                 from team_actions import perform
                 result=perform(state(),op,a.get('target'),a.get('member'),step,interrupted)
             elif op=='find_item':
@@ -139,6 +142,11 @@ def action(a,*,stride=False):
             from menu_action import select_option
             if paused:raise ValueError('paused')
             initial=state()
+            if initial.get('scene') in ('terminal','storage_menu'):
+                before=initial
+                initial=action(dict(op='press',source=a.get('source','agent'),key='',frames=16,rest=0))
+                if any(initial.get(k)!=before.get(k) for k in ('scene','options','cursor')):
+                    return dict(state=initial,moves=0,stop='changed')
             if initial.get('battle',{}).get('phase') in ('指令','询问'):
                 # The first frame with a command callback can still ignore A.
                 before=initial
@@ -151,9 +159,11 @@ def action(a,*,stride=False):
                     return dict(state=initial,moves=0,stop='not_ready')
             def press_option(key):
                 rest=40 if initial.get('prompt')=='角色' else 8
+                if initial['scene'] in ('storage','box_destination','box_jump'):rest=18
                 if key=='A':
                     rest=65 if initial['scene'] in ('menu','main_menu','party_actions') else 24
                     if initial.get('battle',{}).get('phase')=='询问' or initial.get('learning'):rest=100
+                    if initial['scene'] in ('storage_menu','box_actions','box_exit','box_destination','box_jump','box_header'):rest=130
                 return action(dict(op='press',source=a.get('source','agent'),
                                    key=key,frames=1,rest=rest))
             result=select_option(initial,a.get('target'),press_option,

@@ -7,9 +7,14 @@
 ### 环境问题与功能需求
 
 - DeepSeek 101（夜班 005）PowerShell 管道拒绝访问。本机开发终端的 gba.cmd --help 及隔离服务 python agent.py observe 管道、变量捕获正常。未在玩家环境复测，保留直接调用的绕过方式。
-- DeepSeek 109 精灵盒子结构化操作是功能需求，尚未实机验证。O-1 至 O-3 的行走优化见下方。O-5 已在 observe 显示控制状态。O-4、O-6、双打手动选招和夜班 012 道具文字交互仍待优化。
+- O-5 已在 observe 显示控制状态。O-6、双打手动选招和夜班 012 道具文字交互仍待优化。
 
 ## 已修复
+
+### 队伍和仓库（Read party summaries and support Pokémon storage menus）
+
+- O-4 新增 details。隔离实机 CLI 查询六名队员，MCP 查询第六位，核对经验、招式和 PP。查询后停在概况页。
+- DeepSeek 109 精灵中心仓库可识别模式、当前盒、槽位、成员和操作菜单。隔离实机把索罗亚存入盒子2，切换盒子后按槽位取回，另测取消、队伍已满、两只精灵的等级查询和光标复位。满盒仅做单测，未验证所有整理和特殊精灵场景。
 
 ### 行走与寻路优化（Plan across observed terrain and synchronize steps with landings）
 

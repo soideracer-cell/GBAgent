@@ -3,7 +3,7 @@ HELP = """gba.cmd <命令> [参数]   坐标为地图绝对坐标
 观察  observe | inspect | screenshot | look | map | atlas [reachable]
 移动  plan X Y | walk X Y [--avoid-grass] | approach X Y | navigate 地图ID
 交流  talk [X Y] | advance | select 选项或招式 | type_name 名字 | set_clock HH:MM
-队伍  switch 成员 | reorder 成员 成员 | give_item 道具 成员 | take_item 成员
+队伍  details [成员] | box_list | switch 成员 | reorder 成员 成员 | give_item 道具 成员 | take_item 成员
 背包  find_item 道具 | use_item 道具 [成员]
 手动  press 按键 [帧数 松开帧数] | sequence UP RIGHT A | timeline WAIT:30
 记录  save 槽位 | load 槽位 | journal [内容] | memory
@@ -13,11 +13,11 @@ def call(**data):
     req=urllib.request.Request('http://127.0.0.1:'+os.getenv('GBA_PORT','8769')+'/',json.dumps(data).encode(),{'X-GBA':'local'})
     try:
         # Evolution can use 2400 frames at normal speed, plus rendering/IO.
-        timeout=65 if data.get('op') in ('advance','select','walk','approach','navigate') else 40
+        timeout=65 if data.get('op') in ('advance','select','walk','approach','navigate','details','box_list') else 40
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req,timeout=timeout) as r:return json.load(r)
     except urllib.error.HTTPError as err:raise ValueError(json.load(err)['error'])
 def mcp():
-    ops='observe inspect talk advance select type_name set_clock find_item switch use_item give_item take_item reorder sequence press timeline journal memory map atlas navigate look plan walk approach save load screenshot pause resume'.split()
+    ops='details box_list observe inspect talk advance select type_name set_clock find_item switch use_item give_item take_item reorder sequence press timeline journal memory map atlas navigate look plan walk approach save load screenshot pause resume'.split()
     fields=dict(avoid_grass='boolean',member='string',category='string',target='string',x='integer',y='integer',key='string',frames='integer',rest='integer',slot='integer',note='string')
     schema={'type':'object','required':['op'],'properties':{'op':{'type':'string','enum':ops},**{k:{'type':v} for k,v in fields.items()}}}
     schema['properties']['buttons']=dict(type='array',items=dict(type='string'),minItems=1,maxItems=12)
@@ -35,6 +35,7 @@ def mcp():
                 'advance intro_animation/dialogue/encounter/battle; check stop, dialogue, state. '
                 'target: select exact listed menu option, single battle command or move (moves/escape wait for decision); '
                 'find_item exact bag name, type_name ASCII alphanumeric, set_clock HH:MM (all three leave confirmation); '
+                'details: optional member, opens party summary. box_list: scan current storage grid. '
                 'switch/take_item: member (unique name or #1-#6); give_item/use_item: target item and member (omit for balls); reorder: member and destination member in target. '
                 'navigate visited map ID; atlas reachable or map ID, omit for all links. map footprints. '
                 'press key e.g. A or B+RIGHT, frames 1-900 rest 0-300. sequence buttons up to 12 stops on events. '
@@ -66,7 +67,10 @@ if __name__=='__main__':
             print(HELP)
             sys.exit(0)
         opts={}
-        if op=='talk' and a:
+        if op=='details':
+            if len(a)>1:sys.exit('details [MEMBER]')
+            if a:opts=dict(member=a[0])
+        elif op=='talk' and a:
             if len(a)!=2:sys.exit('talk [x y]')
             opts=dict(x=int(a[0]),y=int(a[1]))
         elif op=='press':opts=dict(zip(('key','frames','rest'),a))

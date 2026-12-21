@@ -56,8 +56,9 @@ def converse(op, initial, step, interrupted, *, resumed=False):
             state=step('')
             elapsed+=1
             continue
-        if op=='advance' and (scene=='intro_animation' or
-                (scene=='naming' and not state.get('ready'))):
+        opening_storage=scene=='storage_menu' and not state.get('options')
+        if opening_storage or (op=='advance' and (scene=='intro_animation' or
+                (scene=='naming' and not state.get('ready')))):
             if elapsed>=MAX_FRAMES:
                 stop='limit'
                 break

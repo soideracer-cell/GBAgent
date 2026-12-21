@@ -25,6 +25,7 @@ def resolve(party, member):
 def perform(state, op, target, member, step, interrupted):
     elapsed = 0
     party = state.get('party', [])
+    details=[]
     names = [m.get('name') for m in party]
 
     def tick(key):
@@ -80,14 +81,20 @@ def perform(state, op, target, member, step, interrupted):
         using = op=='use_item'
         if using or op=='give_item':
             require(isinstance(target,str) and target.strip(), 'missing_item')
-        index = None if using and member is None else resolve(party, member)
+        all_members=op=='details' and member is None
+        if all_members:require(party,'empty_party')
+        if all_members:index=0
+        elif using and member is None:index=None
+        else:index=resolve(party,member)
         if op=='reorder':
             dest = resolve(party, target)
             require(dest!=index, 'same_member')
         if op=='switch':
             require(party[index]['hp']>0, 'fainted')
         scene = state.get('scene')
+        if op=='details':require(scene in ('field','menu','party'),'not_ready')
         if scene=='field':
+            if op=='details':require(state.get('script_idle') is not False,'not_ready')
             require(op!='switch', 'not_in_battle')
             press('START')
             require(state.get('scene')=='menu', 'not_ready')
@@ -135,10 +142,31 @@ def perform(state, op, target, member, step, interrupted):
                                 state.get('scene')=='party' and not state.get('ready')):break
                         tick('')
         else:
+            if op=='details':
+                require(state.get('scene')=='party','not_ready')
+                # The party callback is installed before the fade finishes.
+                for _ in range(24):tick('')
             require(state.get('party_mode')==(1 if op=='switch' else 0), 'not_ready')
             point(index)
             require(state.get('scene')=='party_actions' and state.get('cursor')==index)
-            if op=='switch':
+            if op=='details':
+                choose('概况')
+                for slot in (range(len(party)) if all_members else [index]):
+                    if slot!=index:
+                        require(state.get('scene')=='summary' and state.get('ready'))
+                        tick('DOWN')
+                    for _ in range(120):
+                        if (state.get('scene')=='summary' and state.get('ready')
+                                and state.get('member_index')==slot):break
+                        if state.get('scene') not in ('summary','summary_transition','special','party_actions'):break
+                        tick('')
+                    mon=state.get('member') or {}
+                    require(state.get('scene')=='summary' and state.get('ready')
+                            and state.get('member_index')==slot and mon.get('name')==names[slot]
+                            and mon.get('level')==party[slot]['level'],'summary_not_ready')
+                    details.append(dict(slot=slot+1,name=mon['name'],level=mon['level'],
+                                        exp=state['exp'],moves=state['moves']))
+            elif op=='switch':
                 choose('换上')
             elif op=='reorder':
                 choose('换位')
@@ -150,7 +178,9 @@ def perform(state, op, target, member, step, interrupted):
                 if op=='give_item':
                     locate(2)
                     press('A')
-        stop = 'sent'
+        stop = 'read' if op=='details' else 'sent'
     except Stop as exc:
         stop = str(exc)
-    return dict(state=state, elapsed=elapsed, stop=stop)
+    result=dict(state=state, elapsed=elapsed, stop=stop)
+    if details:result['details']=details
+    return result

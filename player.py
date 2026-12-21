@@ -46,6 +46,12 @@ def view(e,r,s):
     if 0<n<=6:
         s['party']=[m for i in range(n) if (m:=member(r,0x244ec+i*100))]
     if len(s.get('party',[]))!=n:s.pop('party',None)
+    from storage import storage_view
+    if storage_view(r,iw,s,tasks,cb):
+        if cb==0x80c7d55:
+            # The party count is only recomputed on leaving the PC.
+            s['party']=[m for j in range(6) if (m:=member(r,0x244ec+100*j))]
+        return
     from inventory import shopping
     if shopping(r,iw,s,tasks,cb):return
     if cb==0x8134c9d:
@@ -174,6 +180,7 @@ def view(e,r,s):
             base=read(r,0x3cec4)-0x2000000
         if 0<=base<=len(r)-0x40c7 and read(r,base)==0x20244ec:
             s.update(page=r[base+0x40c0],member=member(r,base+12),
+                     member_index=r[base+0x40be],exp=read(r,base+0x80),ready=0x81c0511 in tasks,
                      moves=moves(e,r,base+0x84,base+0x8c))
             if 0x81c174d in tasks and r[base+0x40c6]<=4:
                 ident=read(r,base+0x40c4,'H')

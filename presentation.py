@@ -34,8 +34,12 @@ def compact(state,detail=False):
         if len(items)>len(out['items']):out.update(offset=i,total=len(items))
     if scene in ('party','party_actions'):
         out['party']=[pick(m,'name level hp max_hp status_bits') for m in state.get('party',[])]
-    if scene=='summary':out.update(pick(state,'member moves new_move'))
+    if scene=='summary':out.update(pick(state,'member member_index moves new_move exp ready'))
     if scene=='evolution':out.update(pick(state,'text_box'))
+    if scene in ('storage','box_actions','box_exit','box_destination','box_header','box_jump'):
+        out.update(pick(state,'ready mode box box_name area slot selected occupants'))
+        if state.get('mode')=='存放精灵' or detail:
+            out['party']=[pick(m,'name level') for m in state.get('party',[])]
     if 'battle' in state:
         b=state['battle']
         v=pick(b,'phase prompt options cursor target target_is_ally page_wait level_panel')

@@ -21,6 +21,8 @@
 - `.\gba.cmd --help` 离线查看用法。`field_return` 是返回地图的过渡，`text_box=script_busy` 表示剧情仍在执行。两者用 `advance`，不要连续按 A。商店主菜单可用 `select 离开`。
 - START 打开菜单，光标从 0 起。主菜单、是非框、卧室电脑主菜单和道具菜单、列出 options 的队伍操作菜单用 `select 背包` 等完整名称。sent 表示已按一次确认，先核对结果。
 - 单打指令页用 `switch 拉鲁拉丝`、`use_item 疗伤药 小火猴`、`use_item 精灵球`。地图上可用常用药、`give_item 奇迹果 小火猴`、`take_item 小火猴`、`reorder 小火猴 拉鲁拉丝`（交换位置）。成员同名时用带引号的 "#2"（第 2 位）。MCP 用 member 指定成员，target 指定物品或交换对象。sent 只表示已按确认，遇到替换、招式选择或提示请先核对，必要时截图。
+- 地图、主菜单或普通队伍页用 details 查看全队招式、PP、累计经验，details 索罗亚 只查一位（MCP 用 member）。read 后停在概况页。
+- 精灵中心电脑按 options 进入仓库。在存放精灵或取出精灵模式，用 select 名字或 select "#2" 打开操作菜单，核对 selected 后 select 存放、select 盒子1，或 select 取出。area=box 时 box_list 查当前盒等级并复位光标。slot 从 1 起，box_exit 问是否继续操作。放生仅手动。
 - 背包用 `find_item 疗伤药`，found 只定位。按 A 后看 action_cursor 和选项。电脑 pc_discard 是丢弃，pc_withdraw 是取出，先核对。
 - encounter 或战斗动画用 advance。单打指令或招式阶段可 `select 利爪`，只用一次并等到决策或上限。双打、目标自行判断。战后重新定位。
 - 保存与覆盖是两次独立确认，saving 用 advance。进化 evolution 用 advance，学招询问用 select 是或否，summary 对照 moves、new_move 和 cursor 后手动选招，A 可能直接覆盖。gift_message 按 A 关闭。

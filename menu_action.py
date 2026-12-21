@@ -3,6 +3,11 @@
 
 def select_option(initial, target, press, interrupted):
     scene = initial.get('scene')
+    if scene=='box_actions' and target=='放生':
+        raise ValueError('放生需要在游戏画面中手动操作')
+    if scene in ('storage','box_destination','box_jump'):
+        from storage import select_storage
+        return select_storage(initial,target,press,interrupted)
     if scene=='battle':
         from battle_actions import select_battle
         return select_battle(initial, target, press, interrupted)
@@ -27,7 +32,7 @@ def select_option(initial, target, press, interrupted):
     options = initial.get('options', [])
     cursor_field = 'action_cursor' if scene=='party_actions' else 'cursor'
     cursor = initial.get(cursor_field)
-    if scene not in ('menu', 'shop', 'main_menu', 'choice', 'pc', 'pc_items', 'party_actions') or not 1 <= len(options) <= 12:
+    if scene not in ('menu', 'shop', 'main_menu', 'choice', 'pc', 'pc_items', 'party_actions', 'terminal', 'storage_menu', 'box_actions', 'box_exit', 'box_header') or not 1 <= len(options) <= 12:
         raise ValueError('Open a supported vertical menu first')
     if not isinstance(target, str) or not target or options.count(target) != 1:
         raise ValueError('Expected one of: ' + ', '.join(options))
@@ -48,6 +53,8 @@ def select_option(initial, target, press, interrupted):
         if (state.get('scene') != scene or state.get('options') != options
                 or state.get('prompt') != initial.get('prompt')):
             return dict(state=state, moves=moves, stop='changed')
+        if scene=='box_actions' and any(state.get(k)!=initial.get(k) for k in ('mode','box','slot','selected')):
+            return dict(state=state,moves=moves,stop='changed')
         if state.get(cursor_field) != cursor:
             return dict(state=state, moves=moves, stop='cursor_mismatch')
     if interrupted():
