@@ -12,7 +12,7 @@
 
 ## 探索与对话
 - look 显示附近地图。objects 是人物或物体的绝对坐标。选好后用 `talk 9 6` 接近并交互一次。目标移动就重新 look。已面向目标用 talk，只想走近并面向它用 `approach 9 6`。
-- `plan 9 7` 规划，`walk 9 7` 行走。walk、approach 最多 12 步，transitioned 表示已过图。三者可加 --avoid-grass（MCP 用 avoid_grass=true）绕开 G 草丛，仍可能遇敌。
+- `plan 9 7` 规划，`walk 9 7` 行走。同图可走到视野外已知坐标，walk、approach 最多 48 步。no_route 看 reason，limit 核对位置后可续走，transitioned 表示已过图。三者可加 --avoid-grass（MCP 用 avoid_grass=true）绕开 G 草丛，仍可能遇敌。
 - `atlas reachable` 查已知可达地图，`navigate 1.1` 沿已记录路线返回，最多 24 步、3 次切图。no_route 时自行探索。atlas 查看连接，map 查看全部足迹。
 - 对话用 advance，读 dialogue、stop 和 state。limit 时检查状态再续。choice 看问题和 options 后决定。field、no_dialogue 或 dialogue_complete 时别补按 A。last_text 可能是历史，printing 不代表等按键。text_box 为 page_wait 表示等翻页，end_wait 等收尾，unknown 无法判断。
 

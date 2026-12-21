@@ -205,7 +205,7 @@ def view(e,r,s):
     if 0x80af661 in tasks:
         s.update(scene='field_return')
         return
-    if tasks.intersection((0x80afa0d,0x80af439)):
+    if tasks.intersection((0x80afa0d,0x80af439,0x80afa89,0x80af611)):
         s['warping']=True
     field='map' in s and 0x809d88d in tasks
     s.setdefault('scene','field' if field else 'intro_or_transition')
@@ -249,33 +249,35 @@ def view(e,r,s):
             else:s.update(speaker=None,speaker_source='未署名')
     if field:
         s['facing']={1:'DOWN',2:'UP',3:'LEFT',4:'RIGHT'}.get(r[0x37368]&15)
-def grass_tiles(e,r):
+def landed(e):
+    # EX+ DP keeps the previous tile until the walking/jumping animation ends.
+    coords=c.string_at(e.ram+0x37360,8)
+    return coords[:4]==coords[4:]
+
+def tile_kinds(e,r):
     # EX+ DP uses two 512-tile banks. Cache only metatile attributes,
     # never read map contents beyond the local RAM window.
     layout=read(r,0x37318)
     if not 0x8000000<=layout<0xa000000:
-        return set()
+        return {}
     cached=getattr(e,'terrain_cache',None)
     if cached and cached[0]==layout:
         return cached[1]
-    grass=set()
-    counters=set()
+    kinds={}
     with e.path.open('rb') as f:
         def rom(addr,size):
             if not 0x8000000<=addr<=0xa000000-size:return b''
             f.seek(addr-0x8000000)
             return f.read(size)
         banks=rom(layout+16,8)
-        if len(banks)!=8:return grass
+        if len(banks)!=8:return kinds
         for bank,tileset in enumerate(struct.unpack('<II',banks)):
             ptr=rom(tileset+16,4)
             if len(ptr)!=4:continue
             attrs=rom(read(ptr,0),1024)
-            grass.update(bank*512+i for i,behavior in enumerate(attrs[::2]) if behavior==2)
-            counters.update(bank*512+i for i,behavior in enumerate(attrs[::2]) if behavior==0x80)
-    e.counter_tiles=counters
-    e.terrain_cache=(layout,grass)
-    return grass
+            kinds.update((bank*512+i,behavior) for i,behavior in enumerate(attrs[::2]) if behavior)
+    e.terrain_cache=(layout,kinds)
+    return kinds
 
 
 def terrain(e,s):
@@ -285,7 +287,8 @@ def terrain(e,s):
     p-=0x2000000
     if not (15<w<512 and 14<h<512 and 0<=p<=len(r)-2*w*h):raise ValueError('地图尚未就绪')
     x,y=s['x'],s['y']
-    grass=grass_tiles(e,r)
+    kinds=tile_kinds(e,r)
+    ground={}
     actors={}
     for i in range(1,16):
         a=0x37350+i*36
@@ -293,6 +296,7 @@ def terrain(e,s):
             u,v=struct.unpack_from('<hh',r,a+16)
             actors[u-7,v-7]=r[a+8]
     left,top=max(0,x-8),max(0,y-6)
+    symbols={0x38:'>',0x39:'<',0x3a:'^',0x3b:'v',0x10:'~',0x69:'D'}
     rows=[]
     counters=set()
     heights=[]
@@ -303,12 +307,16 @@ def terrain(e,s):
             tile=read(r,p+2*((j+7)*w+i+7),'H')
             heights[-1].append(tile>>12)
             wall=tile&3072
-            if wall and tile&1023 in getattr(e,'counter_tiles',()):counters.add((i,j))
-            line+='@' if (i,j)==(x,y) else 'N' if (i,j) in actors else '#' if wall else 'G' if tile&1023 in grass else '.'
+            kind=kinds.get(tile&1023)
+            if wall and kind==0x80:counters.add((i,j))
+            symbol=symbols.get(kind)
+            if not symbol:symbol='#' if wall else 'G' if kind==2 else '.'
+            ground[i,j]=(symbol,tile>>12)
+            line+='@' if (i,j)==(x,y) else 'N' if (i,j) in actors else symbol
         rows.append(line)
     visible={pos:ident for pos,ident in actors.items()
              if top<=pos[1]<top+len(rows) and left<=pos[0]<left+len(rows[pos[1]-top])}
-    return dict(counters=sorted(counters),actors=visible,objects=list(visible),heights=heights,exits=exits(e,dict(origin=[left,top],rows=rows)),origin=[left,top],rows=rows,legend='@自己 N人物或物体 #碰撞 .可能可走 G草丛')
+    return dict(ground=ground,counters=sorted(counters),actors=visible,objects=list(visible),heights=heights,exits=exits(e,dict(origin=[left,top],rows=rows)),origin=[left,top],rows=rows,legend='@自己 N人物或物体 #碰撞 .可能可走 G草丛 ~水面 D门 ^v<>跳台方向')
 def exits(e,grid):
     """Only return warp tiles inside the observed rectangle, hiding destinations."""
     pointer=int.from_bytes(c.string_at(e.ram+0x3731c,4),'little')-0x8000000

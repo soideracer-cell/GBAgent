@@ -49,7 +49,7 @@ GBAgent 把 mGBA 模拟器连接到你的 Agent。平时用文字读取游戏状
 - 指定 EX+ DP 版本可用 talk 发起一次地图交互，advance 继续已识别的对话。CLI 与 MCP 同名。每次最多 900 帧、12 次翻页，遇到已识别的选择或离开对话时停下。返回 dialogue、state、stop、elapsed（帧）和 turns（翻页按键数）。
 - 取名界面（naming 且 ready=true）用 `.\gba.cmd type_name Luna7`，MCP 用 `{"op":"type_name","target":"Luna7"}`。仅输入英文字母和数字，保留大小写。按 capacity 限长，开场训练师最多 7 位，已识别的宝可梦昵称最多 10 位。已有名字必须是目标的前缀。typed 仅表示输入完毕，核对 name 后，未满时按 START 移到 OK，输满会自动移到 OK，再单按 A 确认。其他取名界面仍用截图和手动按键。
 - 房间调钟时，clock 返回 24 小时制 time。用 `.\gba.cmd set_clock 14:35` 或 MCP `{"op":"set_clock","target":"14:35"}` 调到指定时间。adjusted 表示指针已停稳。核对后单按 A 打开确认框，再用 select 是 或 select 否。
-- look 的 objects 列出附近人物或物体的绝对坐标。用 `.\gba.cmd approach 9 6` 或 MCP `{"op":"approach","x":9,"y":6}` 走到目标旁并面向它，确认 reached 后自行决定是否 talk。walk 和 approach 每次最多 12 步，避开非目标出口；target_moved 表示目标移动，重新 look。
+- look 的 objects 列出附近人物或物体的绝对坐标。用 `.\gba.cmd approach 9 6` 或 MCP `{"op":"approach","x":9,"y":6}` 走到目标旁并面向它，确认 reached 后自行决定是否 talk。walk 和 approach 每次最多 48 步，避开非目标出口；target_moved 表示目标移动，重新 look。
 - 已从 look 的 objects 选好目标时，可直接 `.\gba.cmd talk 9 6`（MCP 用 x、y），自动接近并交互一次。no_target 或 target_moved 时重新 look。选择框问题可能已在 dialogue 里，按 options 决定。用 `.\gba.cmd atlas reachable`（MCP 用 target=reachable）只看有往返或单向去程记录的可达地图编号。
 - 跨地图返回已去过的地方，用 `.\gba.cmd navigate 1.1` 或 MCP `{"op":"navigate","target":"1.1"}`。地图编号取自自己的探索记录。每次最多 24 步、3 次切图。limit 时检查状态后可续走；no_route 表示缺少可靠路线，旧记录或长按经过的出口可能需重新走一次。遇敌、剧情或路线异常时停下。
 - 单打指令页用 `switch 拉鲁拉丝`、`use_item 疗伤药 小火猴`、`use_item 精灵球`。地图上可用常用药、`give_item 奇迹果 小火猴`、`take_item 小火猴`、`reorder 小火猴 拉鲁拉丝`（交换位置）。成员同名时用带引号的 "#2"（第 2 位）。MCP 用 member 指定成员，target 指定物品或交换对象。sent 只表示已按确认，遇到替换、招式选择或提示请先核对，必要时截图。
@@ -58,7 +58,9 @@ GBAgent 把 mGBA 模拟器连接到你的 Agent。平时用文字读取游戏状
 - look 中 G 表示已识别的草丛。plan、walk、approach 可加 `--avoid-grass`（MCP 用 `avoid_grass:true`），没有绕行路径就停止，不保证其他地形不会遇敌。encounter 是遇敌转场，advance 等到战斗指令；战斗结束后重新查看位置，不自动续走。
 - select 按当前 options 的完整名称选择主菜单或是非框选项，例如 `.\gba.cmd select 背包`。MCP 参数为 target。光标异常、选项变化或接管时停止。
 - press 接受按住帧数和松开帧数。sequence 最多 12 个按键，识别到事件可能提前停止。timeline 精确执行，无自动剧情保护，勿用于盲目确认选项。
-- look 显示局部地图，plan 和 walk 使用地图绝对坐标。地图连接来自实际足迹，特殊地形、NPC 和单向跳台可能让路线失效。
+- look 显示局部地图。~ 表示已识别水面，D 表示门，^ v < > 表示跳台方向，跳台需要指定落点。高度有变化时，heights 每行用十六进制数字逐格对应 rows。
+- plan、walk 和 approach 使用同一地图的绝对坐标，可指定视野外已经观察过的目标。路线按方向输入计步，跳台一步跨两格。plan 无路时返回 path 为空值及 reason。walk 返回 limit 时，先核对当前位置，再用同一目标续走。切换地图请用 navigate。
+- 查看地形与寻路时，程序在当前存档目录按地图写入 terrain-地图编号.json，只记录观察到的地形、高度和出口。旧版足迹可以用于连接已走过的路，避草模式会绕开地形未确认的旧足迹。移动时逐步校验人物和地形，结束或中断时自动保存。
 - 画面停在黑屏或过渡动画时，尝试 ` .\gba.cmd timeline WAIT:60 `。单纯重复观察不会推进帧。
 
 ## MCP 客户端

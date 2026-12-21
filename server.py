@@ -61,7 +61,7 @@ def tick(key):
 
 TEAM_OPS=('switch','use_item','give_item','take_item','reorder')
 
-def action(a):
+def action(a,*,stride=False):
     global paused,owner,speed,human_pause
     op=a.get('op','observe')
     if a.get('avoid_grass') and op not in ('walk','plan','approach','talk'):
@@ -205,23 +205,34 @@ def action(a):
             return recall(folder,a.get('category'),a.get('note'))
         elif op in ('look','plan','walk','approach','navigate'):
             s=state()
-            grid=terrain(e,s)
-            if op=='look':return dict(state=s,grid=grid)
-            if op!='navigate':
+            from movement import TerrainMemory,travel
+            memory=TerrainMemory(folder,seen)
+            def refresh(v):
+                return memory.observe(v,terrain(e,v))
+            def move(key,frames,rest):
+                return action(dict(op='press',key=key,source=a.get('source','agent'),
+                                   frames=frames,rest=rest),stride=key in DIRECTIONS and frames==11)
+            try:
+                grid=refresh(s)
+                if op=='look':return dict(state=s,grid=grid)
+                if op=='navigate':
+                    if s['scene']!='field':raise ValueError('请先结束对话')
+                    from navigation import navigate
+                    return navigate(folder,seen,s,a.get('target'),refresh,move,
+                                    lambda:paused or interrupt.is_set())
                 target=(int(a['x']),int(a['y']))
                 avoid=a.get('avoid_grass',False)
                 if type(avoid) is not bool:raise ValueError('avoid_grass must be boolean')
-                if op=='plan':return dict(path=route(s,grid,target,avoid_grass=avoid),grid=grid)
-            if s['scene']!='field':raise ValueError('请先结束对话')
-            from movement import travel
-            def move(key,frames,rest):
-                return action(dict(op='press',key=key,source=a.get('source','agent'),frames=frames,rest=rest))
-            if op=='navigate':
-                from navigation import navigate
-                return navigate(folder,seen,s,a.get('target'),lambda v:terrain(e,v),move,
-                                lambda:paused or interrupt.is_set())
-            return travel(s,grid,target,op=='approach',lambda v:terrain(e,v),move,
-                          lambda:paused or interrupt.is_set(),avoid_grass=avoid)
+                if op=='plan':
+                    try:return dict(path=route(s,grid,target,avoid_grass=avoid))
+                    except ValueError as err:return dict(path=None,stop='no_route',reason=str(err))
+                if s['scene']!='field':raise ValueError('请先结束对话')
+                return travel(s,grid,target,op=='approach',refresh,move,
+                              lambda:paused or interrupt.is_set(),avoid_grass=avoid)
+            finally:
+                if op in ('walk','approach','navigate') and e.frame!=s['frame']:
+                    e.save(folder/'auto.state')
+                memory.flush()
         elif op in ('press','timeline'):
             if paused:raise ValueError('paused')
             steps=segments(a)
@@ -230,19 +241,29 @@ def action(a):
             if op=='press' and a.get('key') in DIRECTIONS and start_state.get('scene')=='field':
                 a=dict(a,depart=[start_state[k] for k in ('map','x','y','frame')])
             elapsed=0
-            for key,duration in steps:
-                for _ in range(duration):
-                    if paused or interrupt.is_set():break
+            if stride:
+                from player import landed
+                from movement import stride_input
+                def step_stride(key):
                     tick(key)
-                    elapsed+=1
-                    state()
-                if paused or interrupt.is_set():break
+                    return state()
+                held,rest=stride_input(start_state,a['key'],a['frames'],sum(n for _,n in steps),
+                                       step_stride,lambda:landed(e),lambda:paused or interrupt.is_set())
+                a=dict(a,frames=held,rest=rest)
+            else:
+                for key,duration in steps:
+                    for _ in range(duration):
+                        if paused or interrupt.is_set():break
+                        tick(key)
+                        elapsed+=1
+                        state()
+                    if paused or interrupt.is_set():break
             if op=='press' and not paused and not interrupt.is_set():
                 # Wait for known transitions only. Raw timeline remains frame-exact.
                 menu_return=start_state.get('scene') in ('party','bag') and a.get('key')=='B'
                 warp_started=False
                 save_return=0
-                for _ in range(160):
+                for wait_frame in range(160):
                     current=state()
                     shop=current.get('scene')=='shop_buy' and current.get('text_box')=='opening'
                     returning=menu_return and current.get('scene') in ('field','field_return','menu_transition')
@@ -251,10 +272,12 @@ def action(a):
                     if current.get('scene')=='saving':save_return=48
                     elif current.get('scene')=='field' and save_return:save_return-=1
                     else:save_return=0
-                    if paused or interrupt.is_set() or not (shop or returning or warp or save_return
+                    # Some floor triggers run a short script after landing.
+                    busy=stride and current.get('scene')=='field' and current.get('script_idle') is False and wait_frame<12
+                    if paused or interrupt.is_set() or not (busy or shop or returning or warp or save_return
                             or current.get('scene')=='summary_transition'):break
                     tick('')
-            e.save(folder/'auto.state')
+            if not stride:e.save(folder/'auto.state')
         elif op=='screenshot':
             if a.get('inline'):
                 import base64

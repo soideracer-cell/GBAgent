@@ -49,10 +49,15 @@ def compact(state,detail=False):
     return out
 
 def present(op,result):
-    if op=='plan':return {'path':result['path']}
+    if op=='plan':return pick(result,'path stop reason')
     if op=='look':
         g=result['grid']
-        return dict(state=compact(result['state']),grid=pick(g,'origin rows legend exits objects'))
+        grid=pick(g,'origin rows legend exits objects')
+        # One hex digit per tile, aligned with rows. Omit uniform elevations.
+        heights=g.get('heights',[])
+        if len({h for row in heights for h in row})>1:
+            grid['heights']=[''.join(format(h,'x') for h in row) for row in heights]
+        return dict(state=compact(result['state']),grid=grid)
     if 'state' in result:
         view=compact(result['state'])
         if op in ('advance','talk') and result.get('dialogue'):

@@ -7,9 +7,15 @@
 ### 环境问题与功能需求
 
 - DeepSeek 101（夜班 005）PowerShell 管道拒绝访问。本机开发终端的 gba.cmd --help 及隔离服务 python agent.py observe 管道、变量捕获正常。未在玩家环境复测，保留直接调用的绕过方式。
-- DeepSeek 109 精灵盒子结构化操作是功能需求，尚未实机验证。体验优化 O-1 至 O-6 另排期。双打手动选招、局部视野外分段 walk 和夜班 012 道具文字交互仍属使用限制。
+- DeepSeek 109 精灵盒子结构化操作是功能需求，尚未实机验证。O-1 至 O-3 的行走优化见下方。O-5 已在 observe 显示控制状态。O-4、O-6、双打手动选招和夜班 012 道具文字交互仍待优化。
 
 ## 已修复
+
+### 行走与寻路优化（Plan across observed terrain and synchronize steps with landings）
+
+- O-1 直走 8 格由固定 232 帧减至隔离实测 136 帧。转向和跳台按落脚状态等候。验证遇敌中断、暂停和接管中断信号，未做观众主观流畅度验收。
+- O-2 同图跨视野规划和移动。隔离 HTTP 服务验证卡那兹市 14 格往返和自动保存，另测橙华商店进出与双向 navigate。跨图仍依赖已记录的连接。
+- O-3 水面、门、跳台方向、高度显示和无路原因。实机验证向下跳台、避草拒绝、森林水面和门口，其他方向的跳台待实测。
 
 ### 2026-12-21 下午档（Fix save and move-learning prompts, evolution and frame reporting）
 

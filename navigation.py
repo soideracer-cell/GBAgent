@@ -9,7 +9,7 @@ MAX_LEGS = 3
 
 def waypoint(state, grid, goal, seen):
     """Follow footprints back from a distant goal to the visible grid."""
-    if cell(grid, goal) is not None:
+    if cell(grid, goal) is not None or goal in grid.get('known',{}):
         return goal
     queue = deque([goal])
     visited = {goal}

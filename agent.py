@@ -13,7 +13,7 @@ def call(**data):
     req=urllib.request.Request('http://127.0.0.1:'+os.getenv('GBA_PORT','8769')+'/',json.dumps(data).encode(),{'X-GBA':'local'})
     try:
         # Evolution can use 2400 frames at normal speed, plus rendering/IO.
-        timeout=65 if data.get('op') in ('advance','select') else 40
+        timeout=65 if data.get('op') in ('advance','select','walk','approach','navigate') else 40
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req,timeout=timeout) as r:return json.load(r)
     except urllib.error.HTTPError as err:raise ValueError(json.load(err)['error'])
 def mcp():
@@ -31,7 +31,7 @@ def mcp():
         elif method=='tools/list':
             description=(
                 'GBA. observe state; inspect details; screenshot PNG. look terrain. '
-                'Absolute x,y: plan/walk/approach (optional avoid_grass); talk x,y approaches then interacts, omit both if facing. '
+                'Known map tiles, absolute x,y: plan/walk/approach (48 steps per walk, optional avoid_grass); talk x,y approaches then interacts, omit both if facing. '
                 'advance intro_animation/dialogue/encounter/battle; check stop, dialogue, state. '
                 'target: select exact listed menu option, single battle command or move (moves/escape wait for decision); '
                 'find_item exact bag name, type_name ASCII alphanumeric, set_clock HH:MM (all three leave confirmation); '
