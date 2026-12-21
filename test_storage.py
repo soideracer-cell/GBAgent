@@ -19,6 +19,19 @@ class StorageTests(unittest.TestCase):
             return next(frames)
         return select_option(start,target,press,lambda:False)
 
+    def test_organize_carry(self):
+        state=dict(self.grid,mode='整理精灵',holding=True,quick=False,selected=self.mon)
+        with self.assertRaises(ValueError):self.select(state,'A',[])
+        self.assertEqual(self.select(dict(state,quick=True),'#1',[])['stop'],'quick_mode')
+        self.assertEqual(self.select(state,'#2',[dict(state,slot=2,holding=False)])['stop'],'changed')
+        self.assertEqual(self.keys,['RIGHT'])
+        self.keys.clear()
+        header=dict(state,area='header')
+        result=self.select(state,'盒子2',[header,dict(header,box=2),dict(state,box=2,slot=3)])
+        self.assertEqual(self.keys,['UP','RIGHT','DOWN'])
+        self.assertEqual(result['stop'],'reached')
+        self.assertTrue(compact(result['state'])['holding'])
+
     def test_slot_only_opens_menu(self):
         x=self.select(self.grid,'#2',[dict(self.grid,slot=2,selected=self.mon),dict(scene='box_actions')])
         self.assertEqual(self.keys,['RIGHT','A'])

@@ -7,14 +7,19 @@
 ### 环境问题与功能需求
 
 - DeepSeek 101（夜班 005）PowerShell 管道拒绝访问。本机开发终端的 gba.cmd --help 及隔离服务 python agent.py observe 管道、变量捕获正常。未在玩家环境复测，保留直接调用的绕过方式。
-- O-5 已在 observe 显示控制状态。双打己方目标仍需手动选择。
 
 ### DeepSeek 道馆后反馈
 
 - [ ] 战斗指令偶发 changed、打开背包 cursor_mismatch。延长输入前后等待，只比较决策相关字段，仍需原场景实玩。学招询问同样待复测。
-- [ ] Harness 回收子进程。README 已补辅助脚本同进程启动方法。
+- [ ] Harness 原宿主回收场景待实测。用 run 在同一次调用中启动，portable.call 检测重启。宿主关闭后不保证服务常驻。
 
 ## 已修复
+
+### O-10 双打、整理和脚本（Support ally targeting, storage organization and restart-aware portable helpers）
+
+- [x] 双打按行动者识别己方位置。模拟覆盖两位行动者与倒下的队友，真实招式可选范围待实玩。
+- [x] 整理精灵支持拿起、跨盒、空格放置和换上。隔离模拟器已验证同盒交换、跨盒放置。整理道具与放生仍手动。
+- [x] 便携 run 和 portable.call 支持脚本随服务启动、服务更换后先观察。模拟服务关闭后恢复同一帧并拦截未核对的按键。完整副本和借用运行时均复测通过。10 倍速已验证服务设置，不代表实测吞吐。全套 124 项测试通过。
 
 ### O-9 道具提示、商店出售和首次返程（Handle item notifications, shop sales and first returns through observed doors）
 

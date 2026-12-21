@@ -58,7 +58,7 @@ def compact(state,detail=False):
     if scene=='summary':out.update(pick(state,'member member_index moves new_move exp ready'))
     if scene=='evolution':out.update(pick(state,'text_box'))
     if scene in ('storage','box_actions','box_exit','box_destination','box_header','box_jump'):
-        out.update(pick(state,'ready mode box box_name area slot selected occupants'))
+        out.update(pick(state,'ready mode box box_name area slot selected occupants holding quick'))
         if state.get('mode')=='存放精灵' or detail:
             out['party']=[pick(m,'name level') for m in state.get('party',[])]
     if 'battle' in state:
@@ -67,8 +67,8 @@ def compact(state,detail=False):
         if b.get('slots'):
             v.update(pick(b,'double active allies opponents'))
             if b.get('phase')=='目标':
-                from battle_actions import opponent_targets
-                v['targets']=opponent_targets(b)
+                from battle_actions import battle_targets
+                v['targets']=battle_targets(b)
             v['slots']=[pick(m,'name level hp max_hp') if i in b.get('allies',[0,2]) else enemy(m)
                         for i,m in enumerate(b['slots'])]
         v.update(player=pick(b['player'],'name level hp max_hp'),opponent=enemy(b['opponent']))

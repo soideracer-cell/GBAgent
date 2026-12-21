@@ -2133,6 +2133,7 @@
             <button class="speed-btn" type="button" data-speed="1" aria-pressed="false" disabled>1×</button>
             <button class="speed-btn" type="button" data-speed="2" aria-pressed="false" disabled>2×</button>
             <button class="speed-btn" type="button" data-speed="4" aria-pressed="false" disabled>4×</button>
+            <button class="speed-btn" type="button" data-speed="10" aria-pressed="false" disabled>10×</button>
             <button class="speed-btn" type="button" data-speed="0" aria-pressed="false" title="不限速" disabled>∞</button>
           </div>
         </div>
@@ -2456,7 +2457,7 @@
 
   function normalizeSpeed(value) {
     const n = Number(value);
-    return (n === 0 || n === 1 || n === 2 || n === 4) ? n : 1;
+    return (n === 0 || n === 1 || n === 2 || n === 4 || n === 10) ? n : 1;
   }
 
   function speedText(value) {
@@ -3665,7 +3666,7 @@
     dom.speedBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         const value = Number(btn.dataset.speed);
-        if (value !== 0 && value !== 1 && value !== 2 && value !== 4) return;
+        if (value !== 0 && value !== 1 && value !== 2 && value !== 4 && value !== 10) return;
         runCommand('speed', { value: value });
       });
     });

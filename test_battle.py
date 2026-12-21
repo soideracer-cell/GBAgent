@@ -109,6 +109,22 @@ class BattleTests(unittest.TestCase):
         self.assertEqual(select_battle(self.doubles(),'对手2',press,lambda:False)['stop'],'sent')
         self.assertEqual(keys,['RIGHT','RIGHT','A'])
 
+    def test_double_ally_relative_to_actor(self):
+        from battle_actions import battle_targets
+        for active in (0,2):
+            state=self.doubles(active=active)
+            targets=battle_targets(state['battle'])
+            self.assertEqual(targets['自己'],active)
+            self.assertEqual(targets['队友'],2-active)
+            keys=[]
+            def press(key):
+                keys.append(key)
+                return self.doubles(2-active,active)
+            self.assertEqual(select_battle(state,'队友',press,lambda:False)['stop'],'sent')
+            self.assertEqual(keys,['RIGHT','A'])
+            state['battle']['slots'][2-active]['hp']=0
+            with self.assertRaises(ValueError):select_battle(state,'队友',self.fail,lambda:False)
+
     def test_double_stop_before_unintended_target(self):
         for state,reason in [(self.doubles(3,0),'changed'),(self.doubles(),'stalled')]:
             keys=[]

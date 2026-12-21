@@ -9,10 +9,13 @@ HELP = """gba.cmd <命令> [参数]   坐标为地图绝对坐标
 记录  save 槽位 | load 槽位 | journal [内容] | memory [context|tasks|battles [地图或对手]|world]
 任务  memory goal|plan|task|promise 内容 | memory update ID 内容 | memory done|abandon|reopen ID
 笔记  memory fact|hypothesis|guide|training|review|failure|diary 内容 | memory edit ID 内容 | memory delete ID
-服务  start | open | stop | pause | resume | mcp   详见 AGENTS.md"""
+服务  start | open | stop | run 脚本.py [参数...] | pause | resume | mcp   详见 AGENTS.md"""
 
 def call(**data):
-    req=urllib.request.Request('http://127.0.0.1:'+os.getenv('GBA_PORT','8769')+'/',json.dumps(data).encode(),{'X-GBA':'local'})
+    return request_at(os.getenv('GBA_PORT','8769'),**data)
+
+def request_at(port,**data):
+    req=urllib.request.Request('http://127.0.0.1:'+str(port)+'/',json.dumps(data).encode(),{'X-GBA':'local'})
     try:
         # Evolution can use 2400 frames at normal speed, plus rendering/IO.
         timeout=65 if data.get('op') in ('advance','select','walk','approach','navigate','details','box_list') else 40
@@ -35,9 +38,9 @@ def mcp():
                 'GBA. observe state; inspect details; screenshot PNG. look terrain. '
                 'Known map tiles, absolute x,y: plan/walk/approach (48 steps per walk, optional avoid_grass); talk x,y approaches then interacts, omit both if facing. '
                 'advance intro_animation/dialogue/encounter/battle; check stop, dialogue, state. '
-                'target: select exact listed menu option, shop item or quantity (confirm separately), battle command or move; in doubles select 对手1 or 对手2 only at 目标 using listed targets; '
+                'target: select exact listed menu option, shop item or quantity (confirm separately), battle command or move; in doubles select 对手1, 对手2, 队友 or 自己 only at 目标 using listed targets; '
                 'find_item exact bag name, type_name ASCII alphanumeric, set_clock HH:MM (all three leave confirmation); '
-                'details: optional member, opens party summary. box_list: scan current storage grid. '
+                'details: optional member, opens party summary. box_list: scan current storage grid. 整理精灵: select member, 移动, optional 盒子N, #slot, then 放置 or 换上. '
                 'switch/take_item: member (unique name or #1-#6); give_item/use_item: target item and member (omit for balls); reorder: member and destination member in target. '
                 'navigate visited map ID; atlas reachable or map ID, omit for all links. map counts; target full or map ID for footprints. '
                 'press key e.g. A or B+RIGHT, frames 1-900 rest 0-300. sequence buttons up to 12 stops on events. '

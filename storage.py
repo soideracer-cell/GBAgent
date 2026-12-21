@@ -54,6 +54,9 @@ def storage_view(r,iw,s,tasks,cb):
     s.update(mode=MODES[mode],box=box+1,box_name=chinese(r[names+9*box:names+9*box+9]),
              occupants=occupants,area={0:'box',1:'party',2:'header',3:'buttons'}.get(area,'other'),
              slot=index+1)
+    if mode==2:
+        # The panel follows the carried member, not the occupied cell underneath.
+        s.update(holding=bool(r[0x39d7a]),quick=bool(r[0x39d7d]))
     if area not in (0,1):s.pop('slot')
     elif area==1 and index==6:s.update(area='cancel',slot=None)
     # The selected Pokémon panel retains its old level on empty cells.
@@ -62,7 +65,7 @@ def storage_view(r,iw,s,tasks,cb):
         name=chinese(r[base+0xcee:base+0xcf8])
         if name:
             s.update(selected=dict(name=name,level=level))
-            if area==0:
+            if area==0 and not s.get('holding'):
                 for mon in occupants:
                     if mon['slot']==index+1 and mon['name']==name:mon['level']=level
     if s['scene'] in ('box_destination','box_jump'):return True
@@ -71,6 +74,13 @@ def storage_view(r,iw,s,tasks,cb):
     elif 0x80c8865 in tasks and phase==2 and mode in (0,1) and area==mode and r[0x3cd94]==4 and cursor<5:
         s.update(scene='box_actions',ready=True,cursor=cursor,
                  options=['取出' if mode==0 else '存放','概况','标记','放生','取消'])
+    elif (0x80c8865 in tasks and phase==2 and mode==2 and area==0
+          and r[0x3cd94]==5 and cursor<6 and 0<=index<SLOTS):
+        occupied=any(m['slot']==index+1 for m in occupants)
+        if occupied or s['holding']:
+            first=('换上' if occupied else '放置') if s['holding'] else '移动'
+            s.update(scene='box_actions',ready=True,cursor=cursor,
+                     options=[first,'概况','取出','标记','放生','取消'])
     elif 0x80c972d in tasks and area==2 and r[0x3cd94]==3 and cursor<4:
         s.update(scene='box_header',ready=True,cursor=cursor,options=['跳至','壁纸','名字','取消'])
     elif 0x80c9d1d in tasks and phase==2 and r[0x3cd94]==1 and cursor<2:
@@ -89,6 +99,33 @@ def direction(current,goal,party=False):
     return ('RIGHT' if delta>0 else 'LEFT'),delta
 
 
+def change_box(state,goal,press,interrupted):
+    # Move through the header without opening its rename/wallpaper menu.
+    moves=0
+    holding=state.get('holding')
+    def result(stop):
+        return dict(state=state,moves=moves,stop=stop)
+    while moves<BOX_COUNT+7:
+        if interrupted():return result('interrupted')
+        if (state.get('scene')!='storage' or not state.get('ready') or
+                state.get('mode')!=MODES[2] or state.get('holding')!=holding):
+            return result('changed')
+        box=state['box']
+        if state.get('area')=='box':
+            if box==goal:return result('reached')
+            key='UP'
+        elif state.get('area')=='header':
+            key='DOWN' if box==goal else 'RIGHT' if box<goal else 'LEFT'
+        else:return result('not_ready')
+        state=press(key)
+        moves+=1
+        if interrupted():return result('interrupted')
+        if state.get('box')!=box+{'LEFT':-1,'RIGHT':1}.get(key,0):
+            return result('cursor_mismatch')
+        if key=='DOWN' and state.get('area')!='box':return result('changed')
+    return result('limit')
+
+
 def select_storage(initial,target,press,interrupted):
     state=initial
     moves=0
@@ -98,15 +135,23 @@ def select_storage(initial,target,press,interrupted):
     scene=state['scene']
     if not state.get('ready'):return result('not_ready')
     if scene=='storage':
+        organize=state['mode']==MODES[2]
+        if organize and target in [f'盒子{i+1}' for i in range(BOX_COUNT)]:
+            return change_box(state,int(target[2:]),press,interrupted)
+        if organize and state.get('quick'):return result('quick_mode')
         party=state['mode']=='存放精灵' and state['area']=='party'
-        if not party and not (state['mode']=='取出精灵' and state['area']=='box'):
+        if not party and not (state['mode'] in (MODES[0],MODES[2]) and state['area']=='box'):
             return result('not_ready')
         entries=([dict(m,slot=i+1) for i,m in enumerate(state['party'])] if party else state['occupants'])
         hits=[m for m in entries if target in (m['name'],'#'+str(m['slot']))]
+        if organize and state.get('holding'):
+            if target not in [f'#{i+1}' for i in range(SLOTS)]:
+                raise ValueError('手持精灵时请用 #1 到 #30 指定位置')
+            hits=[dict(slot=int(target[1:]))]
         if len(hits)!=1:return result('ambiguous_member' if hits else 'unknown_member')
         goal=hits[0]['slot']
         field='slot'
-        identity=('scene','area','mode','box')
+        identity=('scene','area','mode','box','holding','quick')
     else:
         if target not in [f'盒子{i+1}' for i in range(BOX_COUNT)]:
             raise ValueError('请指定盒子编号，例如 盒子1')
@@ -122,7 +167,10 @@ def select_storage(initial,target,press,interrupted):
             if scene=='box_destination':
                 if state['mode']!='存放精灵':return result('changed')
                 if len(state['occupants'])>=SLOTS:return result('full')
-            if scene=='storage' and (state.get('selected') or {}).get('name')!=hits[0]['name']:
+            if scene=='storage' and state.get('holding'):
+                if not initial.get('selected') or state.get('selected')!=initial.get('selected'):
+                    return result('changed')
+            elif scene=='storage' and (state.get('selected') or {}).get('name')!=hits[0]['name']:
                 return result('changed')
             state=press('A')
             return result('interrupted' if interrupted() else 'sent')
@@ -148,7 +196,7 @@ def scan_box(state,step,interrupted):
     def check():
         require(not interrupted(),'interrupted')
         require(state.get('scene')=='storage' and state.get('area')=='box'
-                and state.get('box')==box and state.get('ready')
+                and state.get('box')==box and state.get('ready') and not state.get('holding')
                 and 1<=state.get('slot',0)<=SLOTS,'not_ready')
 
     def go(slot):

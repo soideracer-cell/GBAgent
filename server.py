@@ -1,14 +1,20 @@
+# Embedded Python may otherwise import engine from a different portable copy.
+import sys
+from pathlib import Path
+if __name__=='__main__':
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
 from engine import *
 from adapter import observe
 from adventure import Adventure
 from presentation import present
 from gamepad import segments,sequence,DIRECTIONS
 from player import terrain,route
-import time,threading,json,sys,io,secrets
+import time,threading,json,io,secrets
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
 os.chdir(ROOT)
 port=int(os.getenv('GBA_PORT','8769'))
 host=f'127.0.0.1:{port}'
+session_id=secrets.token_hex(12)
 lock=threading.RLock()
 speed=float(os.getenv('GBA_SPEED','1'))
 owner='agent'
@@ -81,7 +87,7 @@ def action(a,*,stride=False):
         if op in ('takeover','release','speed'):
             if a.get('source')!='human':raise ValueError('需要观战端操作')
             if op=='speed':
-                if a.get('value') not in (0,1,2,4):raise ValueError('speed')
+                if a.get('value') not in (0,1,2,4,10):raise ValueError('speed')
                 speed=a['value']
             else:
                 owner='human' if op=='takeover' else 'agent'
@@ -180,6 +186,8 @@ def action(a,*,stride=False):
             def press_option(key):
                 rest=40 if initial.get('prompt')=='角色' else 8
                 if initial['scene'] in ('storage','box_destination','box_jump'):rest=18
+                if initial['scene']=='storage' and initial.get('mode')=='整理精灵':
+                    rest=90 if str(a.get('target')).startswith('盒子') else 20
                 if initial['scene'] in ('battle','bag','bag_actions','shop_buy'):rest=16
                 if key=='B' and initial['scene']=='bag':rest=90
                 if key=='A':
@@ -379,7 +387,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.headers.get('Host')==host and self.headers.get('Origin','http://'+host)=='http://'+host
     def do_GET(self):
         if not self.valid():return self.send_error(403)
-        if self.path=='/instance':return self.reply(dict(id=os.environ.get('GBA_INSTANCE')))
+        if self.path=='/instance':return self.reply(dict(id=os.environ.get('GBA_INSTANCE'),session=session_id))
         if self.path=='/':return self.reply(Path('watch.html').read_bytes(),'text/html; charset=utf-8')
         if self.path=='/sound.js':return self.reply(Path('sound.js').read_bytes(),'text/javascript; charset=utf-8')
         if self.path=='/memory':

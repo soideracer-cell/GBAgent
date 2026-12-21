@@ -65,7 +65,7 @@ def select_option(initial, target, press, interrupted):
         if (state.get('scene') != scene or state.get('options') != options
                 or state.get('prompt') != initial.get('prompt')):
             return dict(state=state, moves=moves, stop='changed')
-        if scene=='box_actions' and any(state.get(k)!=initial.get(k) for k in ('mode','box','slot','selected')):
+        if scene=='box_actions' and any(state.get(k)!=initial.get(k) for k in ('mode','box','slot','selected','holding')):
             return dict(state=state,moves=moves,stop='changed')
         if state.get(cursor_field) != cursor:
             return dict(state=state, moves=moves, stop='cursor_mismatch')

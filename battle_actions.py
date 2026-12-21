@@ -102,18 +102,18 @@ def double_ready(battle):
             and active in (0,2) and slots[active].get('hp',0)>0)
 
 
-def opponent_targets(battle):
+def battle_targets(battle):
     if battle.get('phase')!='目标' or not double_ready(battle):
         return {}
-    return {f'对手{i}':slot for i,slot in enumerate(battle['opponents'],1)
-            if battle['slots'][slot].get('hp',0)>0}
+    labels = {'对手1':1,'对手2':3,'自己':battle['active'],'队友':2-battle['active']}
+    return {name:slot for name,slot in labels.items() if battle['slots'][slot].get('hp',0)>0}
 
 
-def select_opponent(state, target, press, interrupted):
+def select_target(state, target, press, interrupted):
     initial = state['battle']
-    targets = opponent_targets(initial)
+    targets = battle_targets(initial)
     if target not in targets:
-        raise ValueError('请指定仍在场的对手1或对手2，己方目标需手动操作')
+        raise ValueError('请指定仍在场的对手1、对手2、自己或队友')
     seen = set()
     def result(stop):
         return dict(state=state,moves=len(seen),stop=stop)
@@ -121,7 +121,7 @@ def select_opponent(state, target, press, interrupted):
         if interrupted():return result('interrupted')
         b = state.get('battle',{})
         if (state.get('scene')!='battle' or b.get('active')!=initial['active']
-                or b.get('slots')!=initial['slots'] or opponent_targets(b)!=targets):
+                or b.get('slots')!=initial['slots'] or battle_targets(b)!=targets):
             return result('changed')
         cursor = b.get('target')
         if type(cursor)!=int or cursor not in range(4) or b.get('target_is_ally')!=(cursor in b['allies']):
@@ -152,7 +152,7 @@ def select_battle(state, target, press, interrupted):
         state=press('A')
         return dict(state=state,moves=moves,stop='interrupted' if interrupted() else 'sent')
     if phase=='目标' and battle.get('double'):
-        return select_opponent(state,target,press,interrupted)
+        return select_target(state,target,press,interrupted)
     if phase not in ('指令','招式') or (battle.get('double') and not double_ready(battle)):
         raise ValueError('需要可识别的战斗指令或招式菜单')
     commands = battle.get('options', [])
