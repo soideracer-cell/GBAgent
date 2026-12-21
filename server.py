@@ -5,7 +5,7 @@ if __name__=='__main__':
     sys.path.insert(0,str(Path(__file__).resolve().parent))
 from engine import *
 from adapter import observe
-from adventure import Adventure
+from adventure import Adventure,Commentary
 from presentation import present
 from gamepad import segments,sequence,DIRECTIONS
 from player import terrain,route
@@ -420,7 +420,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(buf.getvalue(),'image/png')
         if self.path=='/status':
             snapshot=live_state
-            return self.reply(dict(frame=snapshot['frame'] if snapshot else e.frame,realtime=realtime,paused=paused,state=snapshot,events=history[:],visited=len(seen),profile=profile,speed=speed,speed_locked=speed_locked,owner=owner,audio=e.audio_id,rate=e.rate))
+            return self.reply(dict(frame=snapshot['frame'] if snapshot else e.frame,realtime=realtime,paused=paused,state=snapshot,commentary=commentary.lines,events=history[:],visited=len(seen),profile=profile,speed=speed,speed_locked=speed_locked,owner=owner,audio=e.audio_id,rate=e.rate))
         self.send_error(404)
     def do_POST(self):
         global paused,realtime
@@ -429,6 +429,12 @@ class Handler(BaseHTTPRequestHandler):
             n=int(self.headers['Content-Length'])
             if not 0<n<=16384:raise ValueError('size')
             a=json.loads(self.rfile.read(n))
+            op=a.get('op','observe')
+            remark=None
+            if 'say' in a or op=='say':
+                if a.get('source','agent')!='agent' or op in ('pause','resume','shutdown','realtime','takeover','release'):
+                    raise ValueError('此操作不支持解说')
+                remark=Commentary.clean(a.pop('say',None))
             if a.get('op') in ('takeover','release') and a.get('source')=='human':interrupt.set()
             if a.get('op')=='pause':paused=True
             if a.get('op')=='realtime':
@@ -444,7 +450,12 @@ class Handler(BaseHTTPRequestHandler):
                 server.shutdown()
                 return
             with lock:
-                result=present(a.get('op','observe'),action(a))
+                if remark and (owner!='agent' or paused or interrupt.is_set()):
+                    raise ValueError('暂停或接管期间不能解说')
+                result=dict(spoken=True) if op=='say' else present(op,action(a))
+                if remark:
+                    warning=commentary.publish(remark)
+                    if warning:result['commentary_warning']=warning
                 if (a.get('source','agent')=='agent' and owner=='agent' and not paused
                         and ('scene' in result or 'state' in result)):
                     hints=adventure().take_hints()
@@ -473,6 +484,7 @@ if __name__=='__main__':
     folder.mkdir(parents=True,exist_ok=True)
     p=folder/'map.jsonl'
     seen={tuple(json.loads(line)) for line in p.read_text().splitlines()} if p.exists() else set()
+    commentary=Commentary(folder)
     history=[];paused=False
     e.step()
     if (folder/'auto.state').exists():restore(folder/'auto.state')

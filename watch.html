@@ -606,6 +606,41 @@
 
   .screen-overlay.is-warn p { color: #f5e4c4; }
 
+  .remark {
+    position: relative;
+    margin: 14px 2px 0;
+    padding: 11px 15px;
+    border-radius: 4px 14px 14px 14px;
+    background: linear-gradient(115deg, #16372e, #10231e);
+    border: 1px solid var(--line-strong);
+    overflow-wrap: anywhere;
+  }
+  .remark::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    left: 19px;
+    width: 10px;
+    height: 10px;
+    transform: rotate(45deg);
+    background: #16372e;
+    border-top: 1px solid var(--line-strong);
+    border-left: 1px solid var(--line-strong);
+  }
+  .remark-head { display:flex; align-items:center; gap:9px; color:var(--mint); font-size:13px; }
+  .remark-head svg { width:18px; height:18px; flex:none; }
+  .remark time { font: 11px var(--font-mono); color:var(--muted); }
+  .remark-head button {
+    margin-left:auto; padding:3px 6px; color:var(--mint); font-size:12px;
+    border:1px solid var(--line); background:transparent; border-radius:6px; cursor:pointer;
+  }
+  .remark-head button:hover { background:var(--mint-soft); }
+  #remarkText { margin:5px 0 0; line-height:1.65; color:var(--paper); }
+  #remarkLog { margin:9px 0 0; padding:0; list-style:none; max-height:180px; overflow:auto; }
+  #remarkLog li { border-top:1px solid var(--line); padding:7px 0; font-size:13px; color:var(--text); }
+  #remarkLog time { margin-right:10px; }
+  body.clean .remark { display:none; }
+
   .stage-foot {
     display: flex;
     justify-content: space-between;
@@ -2085,6 +2120,17 @@
           </div>
         </div>
 
+        <aside class="remark" id="remark" aria-label="玩家解说" hidden>
+          <div class="remark-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4M8 6v12M13 3v18M18 7v10M23 11v2"/></svg>
+            <strong>玩家解说</strong>
+            <time id="remarkTime"></time>
+            <button id="remarkToggle" type="button" aria-controls="remarkLog" aria-expanded="false" hidden>回看</button>
+          </div>
+          <p id="remarkText" role="status" aria-atomic="true"></p>
+          <ol id="remarkLog" hidden></ol>
+        </aside>
+
         <div class="stage-foot">
           <div class="loc-group">
             <div class="loc-item"><span class="loc-key">场景</span><strong class="loc-val" id="sceneValue">—</strong></div>
@@ -3253,8 +3299,46 @@
   let statusInFlight = false;
 
   // Poll metadata slowly, but stream frames during active input.
+  let remarkKey = '';
+  const remarkToggle = $('remarkToggle');
+  const remarkLog = $('remarkLog');
+  function toggleRemarks(open) {
+    remarkLog.hidden = !open;
+    remarkToggle.textContent = open ? '收起' : '回看';
+    remarkToggle.setAttribute('aria-expanded', String(open));
+  }
+  remarkToggle.addEventListener('click', () => toggleRemarks(remarkLog.hidden));
+  function renderRemarks(rows) {
+    const key = JSON.stringify(rows);
+    if (key === remarkKey) return;
+    remarkKey = key;
+    $('remark').hidden = !rows.length;
+    remarkToggle.hidden = rows.length < 2;
+    if (rows.length < 2) toggleRemarks(false);
+    remarkLog.replaceChildren();
+    if (!rows.length) return;
+    function stamp(node, row) {
+      const date = new Date(row.time * 1000);
+      if (!Number.isFinite(date.getTime())) return;
+      node.dateTime = date.toISOString();
+      node.title = date.toLocaleString();
+      node.textContent = date.toLocaleTimeString('zh-CN', {hour12:false});
+    }
+    const latest = rows[rows.length - 1];
+    stamp($('remarkTime'), latest);
+    $('remarkText').textContent = latest.text;
+    for (const row of rows.slice(0,-1).reverse()) {
+      const item = document.createElement('li');
+      const time = document.createElement('time');
+      stamp(time, row);
+      item.append(time, document.createTextNode(row.text));
+      remarkLog.append(item);
+    }
+  }
+
   let lastMotion = -Infinity;
   function applyStatus(raw) {
+    renderRemarks(asArray(raw.commentary));
     const mode = document.getElementById('idleMode');
     mode.disabled = typeof raw.realtime !== 'boolean';
     mode.setAttribute('aria-pressed', String(!!raw.realtime));

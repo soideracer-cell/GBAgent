@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from adventure import Adventure, recall
+from adventure import Adventure, Commentary, recall
 
 
 def battle(hp=21, enemy_hp=32):
@@ -19,6 +19,22 @@ class AdventureTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.folder = Path(tmp.name)
         self.book = Adventure(self.folder)
+
+    def test_public_remarks_stay_out_of_memory(self):
+        feed=Commentary(self.folder)
+        for i in range(8):
+            feed.publish(f"第{i}场")
+        self.assertEqual([x['text'] for x in Commentary(self.folder).lines],
+                         [f"第{i}场" for i in range(2,8)])
+        self.assertFalse((self.folder/'plans.jsonl').exists())
+        self.assertFalse(Adventure(self.folder).query('context')['notes'])
+
+    def test_invalid_remarks(self):
+        for value in (None,'  ',123,'x'*121,'bad\x00'):
+            with self.assertRaises(ValueError):Commentary.clean(value)
+        self.assertEqual(Commentary.clean(' 一句\n 话 '),'一句 话')
+        (self.folder/'commentary.json').write_text('{')
+        self.assertEqual(Commentary(self.folder).lines,[])
 
     def test_correct_legacy_review(self):
         path=self.folder/'plans.jsonl'

@@ -1,6 +1,7 @@
 """Per-profile adventure history. Replay once, then consume completed actions."""
 import json
 import re
+import time
 from collections import Counter, defaultdict
 from threading import RLock
 
@@ -25,6 +26,43 @@ def records(path):
                     yield None
                 else:
                     yield row if isinstance(row, dict) else None
+
+
+class Commentary:
+    """Short public remarks, separate from game dialogue and long-term memory."""
+    limit = 6
+
+    @staticmethod
+    def clean(text):
+        if not isinstance(text,str):
+            raise ValueError('解说需要文字')
+        line = ' '.join(text.split())
+        if not 1<=len(line)<=120 or any(ord(c)<32 for c in line):
+            raise ValueError('解说限 1–120 字')
+        line.encode('utf8')
+        return line
+
+    def __init__(self,folder):
+        self.path = folder/'commentary.json'
+        self.lines = []
+        try:
+            saved = json.loads(self.path.read_text('utf8'))
+            if isinstance(saved,list):
+                for row in saved[-self.limit:]:
+                    if isinstance(row,dict) and type(row.get('time')) is int:
+                        self.lines.append(dict(time=row['time'],text=self.clean(row.get('text'))))
+        except (OSError,ValueError):
+            pass  # Optional spectator data must not prevent the game from starting.
+
+    def publish(self,text):
+        row = dict(time=int(time.time()),text=self.clean(text))
+        self.lines = (self.lines+[row])[-self.limit:]
+        temp = self.path.with_suffix('.tmp')
+        try:
+            temp.write_text(json.dumps(self.lines,ensure_ascii=False),'utf8')
+            temp.replace(self.path)
+        except OSError:
+            return '解说已显示但未保存，不要重复游戏操作'
 
 
 class Adventure:
