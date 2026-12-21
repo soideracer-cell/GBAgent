@@ -6,6 +6,18 @@ def select_option(initial, target, press, interrupted):
     if scene=='battle':
         from battle_actions import select_battle
         return select_battle(initial, target, press, interrupted)
+    if scene=='shop_buy' and initial.get('confirm')==['是','否']:
+        def choice(v):
+            if v.get('scene')=='shop_buy' and v.get('confirm')==initial['confirm']:
+                return dict(v,scene='choice',cursor=v.get('confirm_cursor'),options=v['confirm'])
+            return v
+        latest=initial
+        def send(key):
+            nonlocal latest
+            latest=press(key)
+            return choice(latest)
+        result=select_option(choice(initial),target,send,interrupted)
+        return dict(result,state=latest)
     if scene=='shop' and target=='离开':
         if interrupted():
             return dict(state=initial,moves=0,stop='interrupted')

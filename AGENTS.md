@@ -17,6 +17,7 @@
 - 对话用 advance，读 dialogue、stop 和 state。limit 时检查状态再续。choice 看问题和 options 后决定。field、no_dialogue 或 dialogue_complete 时别补按 A。last_text 可能是历史，printing 不代表等按键。text_box 为 page_wait 表示等翻页，end_wait 等收尾，unknown 无法判断。
 
 ## 决策与操作
+- 单打换人和捕获后昵称询问显示 options 时用 `select 是` 或 `select 否`。购买时先核对 quantity、confirm 和 confirm_cursor，再用 select 确认。purchase_message 用 A 关闭。隔柜台交谈也可用 NPC 坐标 talk。
 - `.\gba.cmd --help` 离线查看用法。`field_return` 是返回地图的过渡，`text_box=script_busy` 表示剧情仍在执行。两者用 `advance`，不要连续按 A。商店主菜单可用 `select 离开`。
 - START 打开菜单，光标从 0 起。主菜单、是非框、卧室电脑主菜单和道具菜单、列出 options 的队伍操作菜单用 `select 背包` 等完整名称。sent 表示已按一次确认，先核对结果。
 - 单打指令页用 `switch 拉鲁拉丝`、`use_item 疗伤药 小火猴`、`use_item 精灵球`。地图上可用常用药、`give_item 奇迹果 小火猴`、`take_item 小火猴`、`reorder 小火猴 拉鲁拉丝`（交换位置）。成员同名时用带引号的 "#2"（第 2 位）。MCP 用 member 指定成员，target 指定物品或交换对象。sent 只表示已按确认，遇到替换、招式选择或提示请先核对，必要时截图。

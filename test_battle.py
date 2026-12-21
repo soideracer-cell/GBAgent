@@ -7,6 +7,30 @@ class BattleTests(unittest.TestCase):
         self.moves=[dict(name='Scratch', pp=5),dict(name='Leer', pp=1)]
         self.state=dict(scene='battle', battle=dict(phase='招式',cursor=0,active=0,moves=self.moves))
 
+    def test_switch_prompt(self):
+        prompt=dict(phase='询问',prompt='替换精灵吗？',options=['是','否'],cursor=0)
+        initial=dict(scene='battle',battle=prompt)
+        keys=[]
+        def press(key):
+            keys.append(key)
+            return dict(initial,battle=dict(prompt,cursor=1))
+        self.assertEqual(select_battle(initial,'否',press,lambda:False)['stop'],'sent')
+        self.assertEqual(keys,['DOWN','A'])
+        self.assertEqual(select_battle(initial,'否',lambda k:initial,lambda:False)['stop'],'changed')
+
+    def test_stat_pages(self):
+        panel=dict(scene='battle',battle=dict(phase='等待或战斗文本',level_panel=True))
+        keys=[]
+        def step(key):
+            keys.append(key)
+            return self.state if len(keys)==92 else panel
+        self.assertEqual(advance_battle(panel,step,lambda:False)['stop'],'decision')
+        self.assertEqual(keys.count('A'),2)
+
+    def test_control_codes(self):
+        from emerald import chinese
+        self.assertEqual(chinese(bytes.fromhex('a7 a5 b7 fc 0a fc 0b 60 01 ff')),'64元')
+
     def test_no_strategy(self):
         for phase in ('指令','招式','目标','询问'):
             self.state['battle']['phase']=phase

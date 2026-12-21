@@ -16,6 +16,11 @@ def cell(grid, point):
         return rows[y][x]
 
 
+def can_face(grid,point,target,dx,dy):
+    return point==target or (point in grid.get('counters',()) and
+            target in grid.get('actors',{}) and (point[0]+dx,point[1]+dy)==target)
+
+
 def route(state, grid, target, approach=False, blocked=(), avoid_grass=False):
     allowed = ('.',) if avoid_grass else ('.','G')
     if cell(grid, target) is None:
@@ -32,7 +37,7 @@ def route(state, grid, target, approach=False, blocked=(), avoid_grass=False):
             return path
         for key, (dx,dy) in DELTAS.items():
             point = x+dx, y+dy
-            if approach and point == target:
+            if approach and can_face(grid,point,target,dx,dy):
                 return path
             if point in seen or (x,y,key) in blocked or cell(grid, point) not in allowed:
                 continue
@@ -105,7 +110,7 @@ def travel(state, grid, target, approach, refresh, press, interrupted, limit=12,
         if not path:
             if not approach:
                 return result('reached')
-            key = next(k for k,(dx,dy) in DELTAS.items() if (x+dx,y+dy)==target)
+            key = next(k for k,(dx,dy) in DELTAS.items() if can_face(grid,(x+dx,y+dy),target,dx,dy))
             if state.get('facing') == key:
                 return result('reached')
         else:

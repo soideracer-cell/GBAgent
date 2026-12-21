@@ -140,6 +140,12 @@ def action(a):
             from menu_action import select_option
             if paused:raise ValueError('paused')
             initial=state()
+            if initial.get('battle',{}).get('phase') in ('指令','询问'):
+                # The first frame with a command callback can still ignore A.
+                before=initial
+                initial=action(dict(op='press',source=a.get('source','agent'),key='',frames=4,rest=0))
+                if initial.get('battle')!=before.get('battle'):
+                    return dict(state=initial,moves=0,stop='changed')
             if initial.get('scene')=='choice' and initial.get('ready') is False:
                 initial=action(dict(op='press',source=a.get('source','agent'),key='',frames=6,rest=0))
                 if initial.get('scene')!='choice' or not initial.get('ready'):
@@ -148,12 +154,13 @@ def action(a):
                 rest=40 if initial.get('prompt')=='角色' else 8
                 if key=='A':
                     rest=65 if initial['scene'] in ('menu','main_menu','party_actions') else 24
+                    if initial.get('battle',{}).get('phase')=='询问':rest=90
                 return action(dict(op='press',source=a.get('source','agent'),
                                    key=key,frames=1,rest=rest))
             result=select_option(initial,a.get('target'),press_option,
                                  lambda: paused or interrupt.is_set())
             battle=initial.get('battle',{})
-            if (result['stop']=='sent' and initial.get('scene')=='battle'
+            if (result['stop']=='sent' and initial.get('scene')=='battle' and battle.get('phase')!='询问'
                     and (a.get('target')=='逃跑' or a.get('target') not in battle.get('options',[]))
                     and result['state'].get('battle',{}).get('phase')=='等待或战斗文本'
                     and not paused and not interrupt.is_set()):
@@ -231,6 +238,18 @@ def action(a):
                     elapsed+=1
                     if elapsed%8==1:state()
                 if paused or interrupt.is_set():break
+            if op=='press' and not paused and not interrupt.is_set():
+                # Wait for known transitions only. Raw timeline remains frame-exact.
+                menu_return=start_state.get('scene') in ('party','bag') and a.get('key')=='B'
+                warp_started=False
+                for _ in range(160):
+                    current=state()
+                    shop=current.get('scene')=='shop_buy' and current.get('text_box')=='opening'
+                    returning=menu_return and current.get('scene') in ('field','field_return','menu_transition')
+                    warp_started=warp_started or current.get('warping',False)
+                    warp=current.get('warping') or (warp_started and current.get('scene') in ('special','intro_or_transition'))
+                    if paused or interrupt.is_set() or not (shop or returning or warp):break
+                    tick('')
             e.save(folder/'auto.state')
         elif op=='screenshot':
             if a.get('inline'):

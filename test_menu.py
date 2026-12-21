@@ -13,6 +13,13 @@ class MenuTests(unittest.TestCase):
             return after[len(self.keys)-1]
         return select_option(self.state, target, press, interrupted)
 
+    def test_shop_confirmation(self):
+        self.state=dict(scene='shop_buy',confirm=['是','否'],confirm_cursor=0,cursor=5)
+        after=dict(scene='shop_buy',cursor=5)
+        result=self.select([dict(self.state,confirm_cursor=1),after],'否')
+        self.assertEqual(self.keys,['DOWN','A'])
+        self.assertEqual(result['state'],after)
+
     def test_shop_exit(self):
         self.state=dict(scene='shop',cursor=0,options=['购买','出售','离开'])
         self.assertEqual(self.select([dict(scene='dialogue')],'离开')['stop'],'sent')

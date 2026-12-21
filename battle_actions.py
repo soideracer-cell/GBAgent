@@ -6,7 +6,7 @@ def advance_battle(state, step, interrupted):
     lines = []
     previous = ''
     entering = state.get('scene')=='encounter'
-    returning = 0
+    returning = panel_frames = 0
     while True:
         battle = state.get('battle', {})
         if interrupted():
@@ -25,6 +25,11 @@ def advance_battle(state, step, interrupted):
             state = step('')
             returning += 1
             elapsed += 1
+            continue
+        if returning and state.get('scene')=='menu_transition' and returning<90:
+            state=step('')
+            returning+=1
+            elapsed+=1
             continue
         if state.get('scene') != 'battle':
             stop = state.get('scene', 'unknown')
@@ -48,7 +53,10 @@ def advance_battle(state, step, interrupted):
         if waiting > 30:
             stop = 'stalled'
             break
-        key = 'A' if waiting == 3 else ''
+        # The two stat pages share an opcode. Give each time to draw;
+        # only advance while the level panel still owns input.
+        panel_frames = panel_frames+1 if battle.get('level_panel') else 0
+        key = 'A' if waiting==3 or panel_frames in (45,90) else ''
         turns += bool(key)
         state = step(key)
         elapsed += 1
@@ -58,6 +66,20 @@ def advance_battle(state, step, interrupted):
 def select_battle(state, target, press, interrupted):
     battle = state['battle']
     phase = battle['phase']
+    if phase=='询问' and not battle.get('double') and battle.get('options')==['是','否']:
+        if target not in battle['options']:raise ValueError('Expected 是 or 否')
+        goal=battle['options'].index(target)
+        moves=0
+        if interrupted():return dict(state=state,moves=0,stop='interrupted')
+        if battle.get('cursor')!=goal:
+            state=press('DOWN' if goal else 'UP')
+            moves=1
+        current=state.get('battle',{})
+        if interrupted():return dict(state=state,moves=moves,stop='interrupted')
+        if any(current.get(k)!=battle.get(k) for k in ('phase','prompt','options','double')) or current.get('cursor')!=goal:
+            return dict(state=state,moves=moves,stop='changed')
+        state=press('A')
+        return dict(state=state,moves=moves,stop='interrupted' if interrupted() else 'sent')
     if phase not in ('指令','招式') or battle.get('double'):
         raise ValueError('Select only in a single battle command or move menu')
     commands = battle.get('options', [])

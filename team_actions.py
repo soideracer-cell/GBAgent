@@ -125,6 +125,15 @@ def perform(state, op, target, member, step, interrupted):
             if index is not None:
                 require(state.get('scene')=='party', 'check_result')
                 point(index)
+                if mode==1 and state.get('battle_item_message'):
+                    for _ in range(45):
+                        if not state.get('battle_item_message'):break
+                        tick('')
+                    if state.get('battle_item_message'):press('B')
+                    for _ in range(90):
+                        if state.get('scene')!='special' and not (
+                                state.get('scene')=='party' and not state.get('ready')):break
+                        tick('')
         else:
             require(state.get('party_mode')==(1 if op=='switch' else 0), 'not_ready')
             point(index)

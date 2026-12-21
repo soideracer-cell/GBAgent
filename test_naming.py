@@ -66,5 +66,7 @@ class NamingTests(unittest.TestCase):
         struct.pack_into('<IB3xH',iw,0x5e28,0x80e465d,1,1)
         view = keyboard(r,iw)
         self.assertEqual((view['name'],view['ready'],view['kind'],view['capacity']),('A',True,'nickname',10))
+        struct.pack_into('<IB15xI',r,base+0x1e28,0x858bfc0,2,0x8038421)
+        self.assertEqual(keyboard(r,iw)['kind'],'nickname')
         r[base+0x1e2c] = 4
         self.assertEqual(keyboard(r,iw), {})

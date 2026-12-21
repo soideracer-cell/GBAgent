@@ -8,6 +8,7 @@ PAGES = ('upper', 'lower', 'symbols')
 # share the main callback and must not inherit these input limits.
 TEMPLATES = {
     (0x858bfa8, 0, 0x8031679): ('trainer', 7),
+    (0x858bfc0, 2, 0x8038421): ('nickname', 10),
     (0x858bfc0, 3, 0x80efe99): ('nickname', 10),
 }
 

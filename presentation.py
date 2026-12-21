@@ -23,6 +23,7 @@ def compact(state,detail=False):
     out.update(pick(state,'cursor options prompt starter_index action_cursor action_count first_action page confirm confirm_cursor quantity pocket'))
     if scene in ('clock','choice','bag','bag_actions','starter'):out.update(pick(state,'time ready'))
     if scene=='naming':out.update(pick(state,'kind name capacity ready'))
+    if scene=='shop_buy':out.update(pick(state,'text_box'))
     if scene=='bag_actions':out.update(pick(state,'columns'))
     if scene in ('shop','shop_buy','bag','bag_actions'):out.update(pick(state,'money'))
     if 'items' in state:
@@ -35,7 +36,7 @@ def compact(state,detail=False):
     if scene=='summary':out.update(pick(state,'member moves'))
     if 'battle' in state:
         b=state['battle']
-        v=pick(b,'phase options cursor target target_is_ally page_wait')
+        v=pick(b,'phase options cursor target target_is_ally page_wait level_panel')
         if b.get('slots'):
             v.update(pick(b,'double active allies opponents'))
             v['slots']=[pick(m,'name level hp max_hp') if i in b.get('allies',[0,2]) else enemy(m)

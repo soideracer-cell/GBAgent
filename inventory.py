@@ -72,13 +72,17 @@ def shopping(r,iw,s,tasks,cb):
               and r[menu+0x824:menu+0x82a]==bytes((9,14,0,3,1,4))):
             s.update(options=['查看标签',None,'使用','给予','丢弃','取消'],columns=2)
         elif (0<=menu<=len(r)-0x829 and s.get('bag_mode')==1
-              and r[menu+0x824:menu+0x826]==bytes((5,4)) and r[0x3cd94]==1):
+              and 0x81acc05 in tasks and unpack_from('<I',r,menu+0x820)[0]==0x8614042
+              and r[menu+0x828]==2 and r[0x3cd94]==1):
             s.update(options=['使用','取消'],columns=1)
     if not bag and not pc:
         for offset in range(0x5e00,0x6080,40):
             if iw[offset+4] and unpack_from('<I',iw,offset)[0]==0x80e0d89:
                 s['quantity']=unpack_from('<H',iw,offset+10)[0]
-        if 0x8121fdd in tasks:s.update(confirm=['是','否'],confirm_cursor=r[0x3cd92])
+        if 0x8121f3d in tasks:s.update(text_box='opening')
+        elif 0x8121fdd in tasks:
+            s.update(confirm=['是','否'],confirm_cursor=r[0x3cd92])
+        elif 0x80e100d in tasks:s.update(text_box='purchase_message')
     return True
 
 

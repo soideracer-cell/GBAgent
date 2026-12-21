@@ -24,6 +24,17 @@ def member(r,p):
                     **dict(zip('hp max_hp attack defense speed sp_attack sp_defense'.split(),stats)))
 def battler(r,p):
     return dict(name=chinese(r[p+48:p+58]),level=r[p+42],hp=read(r,p+40,'H'),max_hp=read(r,p+44,'H'))
+def battle_opcode(e,r):
+    # Only the current instruction, never read ahead in a battle script.
+    address=read(r,0x24214)
+    if not 0x8000000<=address<0xa000000:return None
+    if getattr(e,'instruction_address',None)!=address:
+        with e.path.open('rb') as f:
+            f.seek(address-0x8000000)
+            e.instruction=f.read(1)
+        e.instruction_address=address
+    return e.instruction
+
 def view(e,r,s):
     iw=c.string_at(e.iw,32768)
     tasks={read(iw,i) for i in range(0x5e00,0x6080,40) if iw[i+4]==1}
@@ -60,6 +71,9 @@ def view(e,r,s):
         s['scene']='battle'
         b=s['battle']=dict(player=team[slot],opponent=team[1],active=active,double=double,
                     moves=moves(e,r,0x24090+88*slot,0x240a8+88*slot),phase=phase)
+        opcode=battle_opcode(e,r) if active is None else None
+        if opcode==bytes([0x6c]) and not double:
+            b['level_panel']=True
         end=read(r,0x201b0)-0x2000000
         if 0x22e2c<end<=0x22fec and (r[0x201cb]==1 or r[end-1]==0xff):
             text=chinese(r[0x22e2c:end]).strip()
@@ -68,8 +82,19 @@ def view(e,r,s):
                 s.update(last_text=text,printing=b['text_active'] and r[0x201cc]==0)
                 if active is None and r[0x201cb]==1 and (r[0x201cc],r[end-1]) in ((2,0xfb),(3,0xfa)):
                     b['page_wait']=True
-                if active is None and text.endswith(('？','?')):
+                if active is None and r[0x201cb:0x201cd]==bytes((1,1)) and r[end-2:end]==bytes((0xfc,9)):
+                    b['page_wait']=True
+                # Old text persists after a prompt is answered. Only report
+                # a choice when the corresponding input handler owns it.
+                prompt=text.replace('\n','')
+                if (not double and not b['text_active'] and r[0x24333]<2 and
+                    ((opcode==bytes([0x67]) and '替换精灵' in prompt) or
+                     (opcode==bytes([0xf3]) and '昵称' in prompt))):
+                    b.update(phase='询问',prompt=text,options=['是','否'],cursor=r[0x24333])
+                elif active is None and b['text_active'] and b.get('page_wait') and text.endswith(('？','?')):
                     b.update(phase='询问',prompt=text)
+                elif not b['text_active'] and text.endswith(('？','?')) and 'prompt' not in b:
+                    s.pop('last_text',None)
         if double:
             b['slots']=team
             b['allies']=[0,2]
@@ -95,6 +120,8 @@ def view(e,r,s):
         return
     if cb==0x81b01b1:
         s.update(scene='party',cursor=r[0x3ced1],party_mode=r[0x3ced0],ready=0x81b1371 in tasks)
+        if 0x81b6795 in tasks and 0x81b1b8d in tasks:
+            s['battle_item_message']=True
         if 0x81b3731 in tasks:
             count=r[0x3cd94]+1
             s.update(scene='party_actions',action_cursor=r[0x3cd92],action_count=count)
@@ -127,6 +154,9 @@ def view(e,r,s):
         else:
             s.update(scene='starter',cursor=index,ready=0x813425d in tasks)
         return
+    if cb==0x8085fcd:
+        s.update(scene='field_return',warping=True)
+        return
     if cb!=0x8085e5d:
         from opening import opening
         screen=opening(cb,tasks,iw,r)
@@ -136,6 +166,11 @@ def view(e,r,s):
     if cb not in (0x8085e5d,0x802f6b1):
         s.update(scene='special')
         return
+    if 0x80af661 in tasks:
+        s.update(scene='field_return')
+        return
+    if tasks.intersection((0x80afa0d,0x80af439)):
+        s['warping']=True
     field='map' in s and 0x809d88d in tasks
     s.setdefault('scene','field' if field else 'intro_or_transition')
     if 0x80e215d in tasks:
@@ -188,6 +223,7 @@ def grass_tiles(e,r):
     if cached and cached[0]==layout:
         return cached[1]
     grass=set()
+    counters=set()
     with e.path.open('rb') as f:
         def rom(addr,size):
             if not 0x8000000<=addr<=0xa000000-size:return b''
@@ -200,6 +236,8 @@ def grass_tiles(e,r):
             if len(ptr)!=4:continue
             attrs=rom(read(ptr,0),1024)
             grass.update(bank*512+i for i,behavior in enumerate(attrs[::2]) if behavior==2)
+            counters.update(bank*512+i for i,behavior in enumerate(attrs[::2]) if behavior==0x80)
+    e.counter_tiles=counters
     e.terrain_cache=(layout,grass)
     return grass
 
@@ -220,6 +258,7 @@ def terrain(e,s):
             actors[u-7,v-7]=r[a+8]
     left,top=max(0,x-8),max(0,y-6)
     rows=[]
+    counters=set()
     heights=[]
     for j in range(top,min(y+7,h-14)):
         line=''
@@ -228,11 +267,12 @@ def terrain(e,s):
             tile=read(r,p+2*((j+7)*w+i+7),'H')
             heights[-1].append(tile>>12)
             wall=tile&3072
+            if wall and tile&1023 in getattr(e,'counter_tiles',()):counters.add((i,j))
             line+='@' if (i,j)==(x,y) else 'N' if (i,j) in actors else '#' if wall else 'G' if tile&1023 in grass else '.'
         rows.append(line)
     visible={pos:ident for pos,ident in actors.items()
              if top<=pos[1]<top+len(rows) and left<=pos[0]<left+len(rows[pos[1]-top])}
-    return dict(actors=visible,objects=list(visible),heights=heights,exits=exits(e,dict(origin=[left,top],rows=rows)),origin=[left,top],rows=rows,legend='@自己 N人物或物体 #碰撞 .可能可走 G草丛')
+    return dict(counters=sorted(counters),actors=visible,objects=list(visible),heights=heights,exits=exits(e,dict(origin=[left,top],rows=rows)),origin=[left,top],rows=rows,legend='@自己 N人物或物体 #碰撞 .可能可走 G草丛')
 def exits(e,grid):
     """Only return warp tiles inside the observed rectangle, hiding destinations."""
     pointer=int.from_bytes(c.string_at(e.ram+0x3731c,4),'little')-0x8000000

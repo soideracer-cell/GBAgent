@@ -2,13 +2,13 @@ import struct
 def chinese(b):
     out=''
     it=iter(b)
-    marks={0xab:'！',0x3e:'：',0xac:'？',0:' ',0x36:'；',0x37:'。',0x3d:'？',0xb0:'…',0x5c:'（',0x5d:'）',0x38:'！',0x3b:'，',0x3c:'。',0xfe:'\n',0xfa:'\n',0xfb:'\n',0xb1:'“',0xb2:'”'}
+    marks={0xb7:'元',0xab:'！',0x3e:'：',0xac:'？',0:' ',0x36:'；',0x37:'。',0x3d:'？',0xb0:'…',0x5c:'（',0x5d:'）',0x38:'！',0x3b:'，',0x3c:'。',0xfe:'\n',0xfa:'\n',0xfb:'\n',0xb1:'“',0xb2:'”'}
     for v in it:
         if v==255:break
         if v==0xfc:
             code=next(it,None)
-            if code==9:continue
-            if code==0x10:  # Sound cue, followed by a little-endian effect ID.
+            if code in (9,10):continue
+            if code in (0x0b,0x10):  # Sound cue, followed by a little-endian effect ID.
                 next(it,None)
                 next(it,None)
                 continue

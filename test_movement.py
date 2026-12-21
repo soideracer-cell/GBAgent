@@ -26,6 +26,12 @@ class MovementTests(unittest.TestCase):
             self.assertEqual(keys,['RIGHT','','RIGHT'])
             self.assertEqual(result['stop'],'reached' if success else 'blocked')
 
+    def test_counter(self):
+        grid=dict(self.grid,rows=['@#N'],counters=[(1,0)])
+        self.assertEqual(route(self.state,grid,(2,0),True),[])
+        with self.assertRaises(ValueError):
+            route(self.state,dict(grid,counters=[]),(2,0),True)
+
     def test_avoid_exit(self):
         self.grid['exits'] = [(1,0)]
         self.assertEqual(route(self.state,self.grid,(2,0),True), ['DOWN','RIGHT','RIGHT'])
