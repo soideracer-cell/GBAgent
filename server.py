@@ -403,6 +403,10 @@ class Handler(BaseHTTPRequestHandler):
         if not self.valid():return self.send_error(403)
         if self.path=='/instance':return self.reply(dict(id=os.environ.get('GBA_INSTANCE'),session=session_id))
         if self.path=='/':return self.reply(Path('watch.html').read_bytes(),'text/html; charset=utf-8')
+        if self.path=='/live':return self.reply(Path('live.html').read_bytes(),'text/html; charset=utf-8')
+        if self.path=='/live/status':
+            from presentation import live_view
+            return self.reply(live_view(live_state,commentary.lines,owner,paused,speed,e.audio_id,e.rate))
         if self.path=='/sound.js':return self.reply(Path('sound.js').read_bytes(),'text/javascript; charset=utf-8')
         if self.path=='/memory':
             # The projection has a separate short lock, independent of gameplay.

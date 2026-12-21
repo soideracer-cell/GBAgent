@@ -29,7 +29,7 @@
    try{
      ctx=new AudioContext();
      await ctx.resume();
-     const s=await(await fetch('/status')).json();
+     const s=await(await fetch(btn.dataset.status || '/status')).json();
      rate=s.rate;after=s.audio;when=0;
      btn.textContent='关闭声音';
      pump(token);

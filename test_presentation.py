@@ -1,5 +1,20 @@
 import unittest
-from presentation import present
+from presentation import present, live_view
+
+
+class BroadcastTests(unittest.TestCase):
+    def test_only_public_fields_and_latest_remark(self):
+        state=dict(frame=10, scene='field', map='private', last_text='private',
+                   party=[dict(name='A',level=5,hp=4,max_hp=6,moves=['private'])]*7)
+        view=live_view(state,[dict(text='private'),dict(text='hello')],'agent',False,2,0,48000)
+        self.assertEqual(view['remark'],'hello')
+        self.assertNotIn('private',str(view))
+        self.assertEqual(len(view['party']),6)
+
+    def test_before_first_frame(self):
+        view=live_view(None,[],'human',True,1,0,48000)
+        self.assertEqual(view['party'],[])
+        self.assertEqual(view['remark'],'')
 
 
 class CompactConversationTests(unittest.TestCase):

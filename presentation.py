@@ -2,6 +2,15 @@
 def pick(obj, names):
     return {k:obj[k] for k in names.split() if k in obj}
 
+
+def live_view(state,remarks,owner,paused,speed,audio,rate):
+    """Only fields used by the read-only broadcast layout."""
+    state=state or {}
+    return dict(frame=state.get('frame'),scene=state.get('scene'),owner=owner,
+                paused=paused,speed=speed,audio=audio,rate=rate,
+                party=[pick(m,'name level hp max_hp status') for m in state.get('party',[])[:6]],
+                remark=remarks[-1]['text'] if remarks else '')
+
 def enemy(mon):
     out=pick(mon,'name level')
     total,hp=mon.get('max_hp',0),mon.get('hp')

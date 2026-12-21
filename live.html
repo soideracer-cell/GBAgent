@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GBAgent · 直播模式</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:grid;place-items:center;background:#060e10;color:#f5faf6;
+ font-family:"Microsoft YaHei",system-ui,sans-serif;overflow:hidden}
+main{width:min(100vw,177.777778vh);aspect-ratio:16/9;container-type:inline-size}
+#layout{height:100%;padding:1cqw;display:grid;grid-template-columns:68.4cqw 1fr;
+ grid-template-rows:45.6cqw 1fr;gap:1cqw;background:radial-gradient(ellipse at 85% 5%,#163530,transparent 68%),#071213}
+figure,aside,footer{margin:0;min-width:0;min-height:0;position:relative;border-radius:1cqw;overflow:hidden;
+ background:#0e211f;box-shadow:0 0 0 1px #a4ffe52c}
+figure{background:#020808}
+img{width:100%;height:100%;display:block;object-fit:contain;image-rendering:pixelated}
+#veil{position:absolute;inset:0;background:#051311cf;display:grid;place-items:center;font-size:2cqw}
+[hidden]{display:none!important}
+aside{grid-row:1/3;grid-column:2;display:flex;flex-direction:column;padding:1.25cqw 1.45cqw}
+header,section,.row,.health,footer{display:flex;align-items:center;gap:.75cqw}
+header,section,.row{justify-content:space-between}
+header{padding:.35cqw 0 1.25cqw;border-bottom:1px solid #314e46}
+strong{font:bold 2cqw/1 system-ui;letter-spacing:-.06em}
+strong span{color:#77efc2}
+#onair{color:#7af1c4;font:bold 1.1cqw monospace;letter-spacing:.09em;display:flex;align-items:center;gap:.55cqw}
+#onair:before{content:"";border-radius:50%;width:.68cqw;height:.68cqw;background:currentColor;box-shadow:0 0 1cqw currentColor}
+#onair.wait{color:#ffcd84}
+section{padding:1.15cqw 0 .35cqw;font-weight:600;font-size:1.45cqw}
+#phase{font-size:1.17cqw;color:#afccc4}
+ol{list-style:none;padding:0;margin:0;flex:1;display:grid;grid-template-rows:repeat(6,1fr);min-height:0}
+li{display:grid;align-content:center;gap:.55cqw;border-bottom:1px solid #a4ffe518;min-width:0}
+li:last-child{border:0}
+.row{font-size:1.8cqw;font-weight:650;line-height:1.36}
+.name{min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.level,.num{font:bold 1.3cqw ui-monospace,monospace;white-space:nowrap;color:#91eacc}
+.num{font-size:1.22cqw;color:#cee1da}
+.track{flex:1;height:.59cqw;background:#27423e;border-radius:1cqw;overflow:hidden}
+.fill{height:100%;border-radius:inherit;background:#78eac0;transition:width .2s}
+.empty{font:1.3cqw monospace;color:#658078;display:flex;gap:1cqw;align-items:center}
+.empty:after{content:"";flex:1;border-top:1px dashed #36554e}
+footer{padding:.6cqw 1.3cqw;gap:1.45cqw;background:linear-gradient(108deg,#183c34,#0e211f)}
+#label{flex:none;color:#86f1cb;font-size:1.38cqw;font-weight:700;display:grid;gap:.35cqw;justify-items:center}
+#label svg{width:3.5cqw;height:1.45cqw}
+#speech{margin:0;border-left:1px solid #548477;padding-left:1.4cqw;line-height:1.36;
+ font-size:2.13cqw;font-weight:600;overflow-wrap:anywhere;white-space:pre-wrap;min-width:0;flex:1}
+#tools{position:fixed;right:2vw;top:2vh;display:flex;gap:8px;opacity:0;pointer-events:none;transition:opacity .2s}
+#tools.show,#tools:focus-within{opacity:1;pointer-events:auto}
+button{background:#162c28;color:white;border:1px solid #89d5b7;border-radius:8px;padding:8px 14px;cursor:pointer}
+</style>
+<main>
+<div id="layout">
+  <figure><img id="game" alt="游戏画面" draggable="false"><div id="veil">正在连接游戏…</div></figure>
+  <aside>
+    <header><strong>GB<span>Agent</span></strong><div id="onair" class="wait">连接中</div></header>
+    <section><span id="party">同行者</span><span id="phase"></span></section>
+    <ol id="list"></ol>
+  </aside>
+  <footer>
+    <div id="label"><svg viewBox="0 0 56 24" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4m6-8v12m6-15v18m6-14v10m6-7v4m6-9v14m6-17v20m6-15v10m6-7v4"/></svg>玩家解说</div>
+    <p id="speech" aria-live="polite"></p>
+  </footer>
+</div>
+</main>
+<nav id="tools"><button id="sound" data-status="/live/status">开启声音</button><button id="full">全屏</button></nav>
+<script src="/sound.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const rows=Array.from({length:6},()=>{
+  const item=document.createElement('li');
+  item.innerHTML='<div class="row"><span class="name"></span><span class="level"></span></div><div class="health"><div class="track"><div class="fill"></div></div><span class="num"></span></div><div class="empty"></div>';
+  $('list').append(item);
+  return item;
+});
+function fit(){
+  const p=$('speech');
+  p.style.fontSize='';
+  for(let size=2;size>=1 && p.scrollHeight>p.parentElement.clientHeight*.89;size-=.1)
+    p.style.fontSize=size+'cqw';
+}
+new ResizeObserver(fit).observe($('layout'));
+function render(s){
+  $('onair').classList.toggle('wait',s.paused);
+  $('onair').textContent=s.paused?'暂停':s.owner==='human'?'人类操作':'AI 游玩中';
+  const scene=({field:'探索',battle:'对战',encounter:'遭遇',party:'队伍',bag:'背包',dialogue:'交谈',choice:'选择',evolution:'进化',shop:'商店',shop_buy:'商店',storage:'仓库'})[s.scene]||'冒险';
+  $('phase').textContent=scene+' · '+(s.speed===0?'∞':s.speed+'×');
+  $('party').textContent='同行者  '+s.party.length+'/6';
+  rows.forEach((li,i)=>{
+    const m=s.party[i],get=k=>li.querySelector('.'+k);
+    get('row').hidden=get('health').hidden=!m;
+    get('empty').hidden=!!m;
+    if(!m){get('empty').textContent='0'+(i+1);return}
+    get('name').textContent=m.name;
+    const status=m.hp===0?'倒下':m.status && m.status!=='正常'?m.status:'';
+    get('level').textContent=status+'  Lv.'+m.level;
+    const hp=Math.max(0,Math.min(1,m.hp/m.max_hp));
+    get('fill').style.width=hp*100+'%';
+    get('fill').style.background=hp<=.25?'#ff8c83':hp<=.5?'#ffcc74':'';
+    get('num').textContent=m.hp+' / '+m.max_hp;
+  });
+  const line=s.remark||'等待玩家发言…';
+  if($('speech').textContent!==line){$('speech').textContent=line;fit()}
+}
+let lastFrame=null,lastChange=0,online=false,loading=false,hasImage=false,previous='';
+function connection(){
+  $('veil').hidden=online&&hasImage;
+  $('veil').textContent=online?'正在读取画面…':'等待游戏连接…';
+  if(!online){$('onair').textContent='重连中';$('onair').classList.add('wait')}
+}
+async function poll(){
+  try{
+    const response=await fetch('/live/status',{signal:AbortSignal.timeout(3000)});
+    if(!response.ok)throw Error();
+    const s=await response.json();
+    if(!online||s.frame!==lastFrame){lastFrame=s.frame;lastChange=performance.now()}
+    online=true;
+    const key=JSON.stringify([s.owner,s.paused,s.speed,s.scene,s.party,s.remark]);
+    if(key!==previous){render(s);previous=key}
+  }catch{online=false;hasImage=false;previous=''}
+  connection();
+  setTimeout(poll,online?125:1200);
+}
+async function frame(){
+  if(online&&!loading&&(!hasImage||performance.now()-lastChange<220)){
+    loading=true;
+    try{
+      const r=await fetch('/frame',{signal:AbortSignal.timeout(2500)});
+      if(!r.ok)throw Error();
+      const url=URL.createObjectURL(await r.blob());
+      const old=$('game').src;
+      $('game').src=url;
+      if(old)URL.revokeObjectURL(old);
+      hasImage=true;
+      connection();
+    }catch{hasImage=false;connection()}
+    finally{loading=false}
+  }
+}
+poll();setInterval(frame,33);
+let timer;
+function showTools(){
+  $('tools').classList.add('show');
+  clearTimeout(timer);
+  timer=setTimeout(()=>$('tools').classList.remove('show'),1800);
+}
+document.addEventListener('pointermove',showTools);
+document.addEventListener('pointerdown',showTools);
+$('tools').addEventListener('click',e=>e.target.blur());
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'退出全屏':'全屏'});
+</script>
+</html>
