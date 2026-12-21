@@ -36,7 +36,7 @@ def compact(state,detail=False):
     out={'scene':scene,**pick(state,'stable saved slot')}
     if state.get('paused'):out['paused']=True
     if detail:out.update(pick(state,'frame profile'))
-    if 'owner' in state:out.update(pick(state,'frame owner realtime paused'))
+    if 'owner' in state:out.update(pick(state,'frame owner realtime paused speed speed_locked'))
     if scene in ('field','dialogue','choice','encounter'):
         out.update(pick(state,'map x y facing text_box'))
     if state.get('new_text') or (scene!='field' and state.get('last_text')):

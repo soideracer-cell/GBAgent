@@ -17,6 +17,7 @@ host=f'127.0.0.1:{port}'
 session_id=secrets.token_hex(12)
 lock=threading.RLock()
 speed=float(os.getenv('GBA_SPEED','1'))
+speed_locked=(speed==0)
 owner='agent'
 realtime=False
 live_state=None
@@ -79,20 +80,33 @@ def tick(key):
 TEAM_OPS=('details','box_list','switch','use_item','give_item','take_item','reorder')
 
 def action(a,*,stride=False):
-    global paused,owner,speed,human_pause
+    global paused,owner,speed,human_pause,speed_locked
     op=a.get('op','observe')
     if a.get('avoid_grass') and op not in ('walk','plan','approach','talk'):
         raise ValueError('avoid_grass is only available for local movement')
     with lock:
         if op in ('takeover','release','speed'):
-            if a.get('source')!='human':raise ValueError('需要观战端操作')
+            source=a.get('source','agent')
             if op=='speed':
-                if a.get('value') not in (0,1,2,4,10):raise ValueError('speed')
-                speed=a['value']
+                value=a.get('value')
+                if source=='human' and value=='auto':
+                    speed_locked=False
+                    if speed==0:speed=1
+                else:
+                    if source=='agent':
+                        if paused or owner!='agent' or interrupt.is_set():
+                            raise ValueError('暂停或接管期间不能调速')
+                        if speed_locked:raise ValueError('观众已固定速度，请等待观众恢复自动调速')
+                    elif source!='human':raise ValueError('未知控制来源')
+                    if type(value)!=int or value not in (1,2,4,10) and not (source=='human' and value==0):
+                        raise ValueError('speed 1|2|4|10')
+                    speed=value
+                    speed_locked=source=='human'
             else:
+                if source!='human':raise ValueError('需要观战端操作')
                 owner='human' if op=='takeover' else 'agent'
                 interrupt.clear()
-            return dict(owner=owner,speed=speed)
+            return dict(owner=owner,speed=speed,speed_locked=speed_locked)
         if op in ('press','timeline','walk','approach','navigate','load','talk','advance','select','type_name','set_clock','find_item',*TEAM_OPS) and a.get('source','agent')!=owner:
             raise ValueError('控制权属于 '+owner)
         if op=='pause':
@@ -103,7 +117,7 @@ def action(a,*,stride=False):
                 raise ValueError('请等待观战端恢复运行')
             paused=human_pause=False
         elif op=='inspect':
-            return state()|dict(paused=paused,owner=owner,realtime=realtime)
+            return state()|dict(paused=paused,owner=owner,realtime=realtime,speed=speed,speed_locked=speed_locked)
         elif op in ('talk','advance','type_name','set_clock','find_item',*TEAM_OPS):
             from dialogue import converse
             if paused:raise ValueError('paused')
@@ -362,7 +376,7 @@ def action(a,*,stride=False):
         elif op not in ('observe','pause','resume'):raise ValueError('unknown action')
         s=state()|dict(paused=paused)
         if op=='save':s.update(saved=True,slot=slot)
-        if op=='observe':s.update(owner=owner,realtime=realtime)
+        if op=='observe':s.update(owner=owner,realtime=realtime,speed=speed,speed_locked=speed_locked)
         if op!='observe':
             record(a,s)
             history.append(dict(action=a,state=s))
@@ -406,7 +420,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(buf.getvalue(),'image/png')
         if self.path=='/status':
             snapshot=live_state
-            return self.reply(dict(frame=snapshot['frame'] if snapshot else e.frame,realtime=realtime,paused=paused,state=snapshot,events=history[:],visited=len(seen),profile=profile,speed=speed,owner=owner,audio=e.audio_id,rate=e.rate))
+            return self.reply(dict(frame=snapshot['frame'] if snapshot else e.frame,realtime=realtime,paused=paused,state=snapshot,events=history[:],visited=len(seen),profile=profile,speed=speed,speed_locked=speed_locked,owner=owner,audio=e.audio_id,rate=e.rate))
         self.send_error(404)
     def do_POST(self):
         global paused,realtime

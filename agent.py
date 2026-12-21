@@ -9,6 +9,7 @@ HELP = """gba.cmd <命令> [参数]   坐标为地图绝对坐标
 记录  save 槽位 | load 槽位 | journal [内容] | memory [context|tasks|battles [地图或对手]|world]
 任务  memory goal|plan|task|promise 内容 | memory update ID 内容 | memory done|abandon|reopen ID
 笔记  memory fact|hypothesis|guide|training|review|failure|diary 内容 | memory edit ID 内容 | memory delete ID
+速度  speed 1|2|4|10（观众固定速度、暂停或接管时不可更改）
 服务  start | open | stop | run 脚本.py [参数...] | pause | resume | mcp   详见 AGENTS.md"""
 
 def call(**data):
@@ -22,9 +23,10 @@ def request_at(port,**data):
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req,timeout=timeout) as r:return json.load(r)
     except urllib.error.HTTPError as err:raise ValueError(json.load(err)['error'])
 def mcp():
-    ops='details box_list observe inspect talk advance select type_name set_clock find_item switch use_item give_item take_item reorder sequence press timeline journal memory map atlas navigate look plan walk approach save load screenshot pause resume'.split()
+    ops='details box_list observe inspect talk advance select type_name set_clock find_item switch use_item give_item take_item reorder sequence press timeline journal memory map atlas navigate look plan walk approach save load screenshot pause resume speed'.split()
     fields=dict(avoid_grass='boolean',member='string',category='string',target='string',x='integer',y='integer',key='string',frames='integer',rest='integer',slot='integer',note='string')
     schema={'type':'object','required':['op'],'properties':{'op':{'type':'string','enum':ops},**{k:{'type':v} for k,v in fields.items()}}}
+    schema['properties']['value']=dict(type='integer',enum=[1,2,4,10])
     schema['properties']['buttons']=dict(type='array',items=dict(type='string'),minItems=1,maxItems=12)
     schema['properties']['steps']=dict(type='array',items=dict(type='string'),minItems=1,maxItems=64)
     for line in sys.stdin:
@@ -35,7 +37,7 @@ def mcp():
         if method=='initialize':reply['result']=dict(protocolVersion='2024-11-05',capabilities={'tools':{}},serverInfo=dict(name='gbagent',version='0.1.0'))
         elif method=='tools/list':
             description=(
-                'GBA. observe state; inspect details; screenshot PNG. look terrain. '
+                'GBA. speed: integer value 1/2/4/10 when agent controls and speed_locked is false. observe state; inspect details; screenshot PNG. look terrain. '
                 'Known map tiles, absolute x,y: plan/walk/approach (48 steps per walk, optional avoid_grass); talk x,y approaches then interacts, omit both if facing. '
                 'advance intro_animation/dialogue/encounter/battle; check stop, dialogue, state. '
                 'target: select exact listed menu option, shop item or quantity (confirm separately), battle command or move; in doubles select 对手1, 对手2, 队友 or 自己 only at 目标 using listed targets; '
@@ -72,7 +74,10 @@ if __name__=='__main__':
             print(HELP)
             sys.exit(0)
         opts={}
-        if op=='details':
+        if op=='speed':
+            if len(a)!=1 or a[0] not in ('1','2','4','10'):sys.exit('speed 1|2|4|10')
+            opts=dict(value=int(a[0]))
+        elif op=='details':
             if len(a)>1:sys.exit('details [MEMBER]')
             if a:opts=dict(member=a[0])
         elif op=='talk' and a:
