@@ -7,9 +7,14 @@
 ### 环境问题与功能需求
 
 - DeepSeek 101（夜班 005）PowerShell 管道拒绝访问。本机开发终端的 gba.cmd --help 及隔离服务 python agent.py observe 管道、变量捕获正常。未在玩家环境复测，保留直接调用的绕过方式。
-- O-5 已在 observe 显示控制状态。O-6、双打手动选招和夜班 012 道具文字交互仍待优化。
+- O-5 已在 observe 显示控制状态。双打手动选招和夜班 012 道具文字交互仍待优化。
 
 ## 已修复
+
+### O-6 背包和状态提示（Close bags safely and report screen stability and advance limits）
+
+- 地图与战斗背包的合上背包已在隔离 CLI 复测，分别回主菜单和战斗指令。回归战斗用药与投球。
+- stable 已核对移动、落脚、队伍淡入和背包。advance 保留 stop 并增加 reason 和 limit 时的 unchanged_frames。隔离升级战斗在打印时达到上限，再一次 advance 正确停在学招选择。未识别询问仅提示核对，不能据此直接确认。
 
 ### 队伍和仓库（Read party summaries and support Pokémon storage menus）
 

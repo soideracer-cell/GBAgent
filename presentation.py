@@ -10,9 +10,28 @@ def enemy(mon):
         out['hp_pct']=0 if hp<=0 else 100 if hp>=total else max(1,min(99,round(100*hp/total)))
     return out
 
+def stable_screen(s):
+    """A recognized resting screen or input point, not permission to press A."""
+    scene=s.get('scene')
+    if s.get('warping') or s.get('printing'):return False
+    if scene=='field':return s.get('script_idle') is True
+    if scene in ('dialogue','evolution'):return s.get('text_box') in ('page_wait','end_wait')
+    if scene=='battle':
+        b=s['battle']
+        return bool(b.get('phase') in ('指令','招式','目标') or b.get('page_wait')
+                    or (b.get('phase')=='询问' and b.get('options')))
+    if scene in ('party_actions','bag_actions'):return bool(s.get('options'))
+    if scene=='summary':return bool(s.get('ready') or s.get('new_move'))
+    if scene=='shop_buy':
+        return s.get('text_box')!='opening' and bool(s.get('items') or s.get('confirm'))
+    if 'ready' in s:return bool(s['ready'])
+    if scene in ('title','storage_message','pc_message'):return True
+    return bool(s.get('options') and ('cursor' in s or 'action_cursor' in s))
+
+
 def compact(state,detail=False):
     scene=state.get('scene','unknown')
-    out={'scene':scene}
+    out={'scene':scene,**pick(state,'stable')}
     if state.get('paused'):out['paused']=True
     if detail:out.update(pick(state,'frame profile'))
     if 'owner' in state:out.update(pick(state,'frame owner realtime paused'))

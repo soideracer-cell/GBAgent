@@ -14,4 +14,8 @@ def observe(e):
             result.update(map=f'{g}.{m}',x=x,y=y)
     from player import view
     view(e,r,result)
+    from presentation import stable_screen
+    # EX+ DP palette fade is active before some menu handlers accept input.
+    moving=result.get('scene')=='field' and r[0x37360:0x37364]!=r[0x37364:0x37368]
+    result['stable']=not (r[0x37fdb]&0x80 or moving) and stable_screen(result)
     return result

@@ -142,6 +142,12 @@ def action(a,*,stride=False):
             from menu_action import select_option
             if paused:raise ValueError('paused')
             initial=state()
+            if (a.get('target')=='合上背包' and initial.get('scene')=='bag'
+                    and initial.get('ready') and not initial.get('stable')):
+                before=initial
+                initial=action(dict(op='press',source=a.get('source','agent'),key='',frames=1,rest=0))
+                if initial.get('scene')!='bag' or initial.get('bag_mode')!=before.get('bag_mode'):
+                    return dict(state=initial,moves=0,stop='changed')
             if initial.get('scene') in ('terminal','storage_menu'):
                 before=initial
                 initial=action(dict(op='press',source=a.get('source','agent'),key='',frames=16,rest=0))
@@ -160,9 +166,11 @@ def action(a,*,stride=False):
             def press_option(key):
                 rest=40 if initial.get('prompt')=='角色' else 8
                 if initial['scene'] in ('storage','box_destination','box_jump'):rest=18
+                if key=='B' and initial['scene']=='bag':rest=90
                 if key=='A':
                     rest=65 if initial['scene'] in ('menu','main_menu','party_actions') else 24
                     if initial.get('battle',{}).get('phase')=='询问' or initial.get('learning'):rest=100
+                    if a.get('target')=='背包' and initial['scene'] in ('battle','menu'):rest=75
                     if initial['scene'] in ('storage_menu','box_actions','box_exit','box_destination','box_jump','box_header'):rest=130
                 return action(dict(op='press',source=a.get('source','agent'),
                                    key=key,frames=1,rest=rest))
@@ -284,7 +292,9 @@ def action(a,*,stride=False):
                     else:save_return=0
                     # Some floor triggers run a short script after landing.
                     busy=stride and current.get('scene')=='field' and current.get('script_idle') is False and wait_frame<12
-                    if paused or interrupt.is_set() or not (busy or shop or returning or warp or save_return
+                    bag_open=current.get('scene')=='bag_transition' or (
+                        current.get('scene')=='bag' and current.get('ready') and not current.get('stable'))
+                    if paused or interrupt.is_set() or not (bag_open or busy or shop or returning or warp or save_return
                             or current.get('scene')=='summary_transition'):break
                     tick('')
             if not stride:e.save(folder/'auto.state')

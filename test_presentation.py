@@ -11,6 +11,17 @@ class CompactConversationTests(unittest.TestCase):
         self.assertEqual(result['state']['cursor'], 1)
         self.assertEqual(state['last_text'], 'Continue?')
 
+    def test_stability_is_conservative(self):
+        from presentation import stable_screen
+        for state in [dict(scene='field',script_idle=False),dict(scene='field',script_idle=True,warping=True),
+                      dict(scene='special'),dict(scene='choice',ready=False,options=['是'],cursor=0),
+                      dict(scene='battle',battle=dict(phase='等待或战斗文本'))]:
+            self.assertFalse(stable_screen(state))
+        self.assertTrue(stable_screen(dict(scene='party_actions',ready=False,options=['概况'])))
+        self.assertTrue(stable_screen(dict(scene='dialogue',text_box='page_wait')))
+        self.assertTrue(stable_screen(dict(scene='battle',battle=dict(phase='指令'))))
+        self.assertFalse(present('observe',dict(scene='field',stable=False,frame=1))['stable'])
+
     def test_move_replacement_details(self):
         state=dict(scene='summary',frame=1,cursor=2,moves=[1,2,3,4],new_move=dict(name='音速拳'))
         self.assertEqual(present('observe',state),{k:v for k,v in state.items() if k!='frame'})

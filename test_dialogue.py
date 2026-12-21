@@ -48,6 +48,24 @@ class DialogueTests(unittest.TestCase):
         self.assertEqual(self.run_steps(WAIT, [WAIT], cancel=2)['stop'], 'interrupted')
         self.assertNotIn('A', self.keys)
 
+    def test_wait_reasons(self):
+        self.assertEqual(self.run_steps(WAIT,[WAIT])['reason'],'page_not_advanced')
+        for state,reason in [(ACTIVE,'no_visible_change'),(dict(ACTIVE,printing=True),'text_printing'),
+                             (dict(FIELD,script_idle=False,text_box='script_busy'),'script_busy'),
+                             (dict(scene='intro_animation'),'animation'),
+                             (dict(scene='battle',battle=dict(phase='等待或战斗文本',unrecognized_prompt=True)),
+                              'unrecognized_prompt')]:
+            result=self.run_steps(state,[state])
+            self.assertEqual(result['reason'],reason)
+            self.assertEqual(result['unchanged_frames'],MAX_FRAMES)
+            self.assertFalse(any(self.keys))
+
+    def test_settling_does_not_confirm(self):
+        for scene in ('bag','party','field','choice'):
+            result=self.run_steps(dict(scene=scene,stable=False),[dict(scene=scene,stable=True)])
+            self.assertEqual(result['stop'],scene)
+            self.assertEqual(self.keys,[''])
+
     def test_end_wait(self):
         end = dict(WAIT, text_box='end_wait')
         result = self.run_steps(end, [end, end, FIELD, FIELD, ACTIVE, WAIT, dict(scene='choice')])

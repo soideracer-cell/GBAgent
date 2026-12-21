@@ -69,6 +69,9 @@ def view(e,r,s):
     if cb in (0x80860c9,0x80860f5,0x80861cd):
         s.update(scene='field_return')
         return
+    if cb in (0x81aad8d,0x8059d51,0x8086195):
+        s.update(scene='bag_transition')
+        return
     if cb==0x81bfae5:
         s.update(scene='summary_transition')
         return
@@ -126,6 +129,9 @@ def view(e,r,s):
                 elif active is None and b['text_active'] and b.get('page_wait') and text.endswith(('？','?')):
                     b.update(phase='询问',prompt=text)
                 elif not b['text_active'] and text.endswith(('？','?')) and 'prompt' not in b:
+                    # An inactive question may be stale. It never authorizes input.
+                    if active is None and '做什么' not in prompt:
+                        b['unrecognized_prompt']=True
                     s.pop('last_text',None)
         if double:
             b['slots']=team

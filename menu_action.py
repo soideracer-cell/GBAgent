@@ -3,6 +3,15 @@
 
 def select_option(initial, target, press, interrupted):
     scene = initial.get('scene')
+    if scene=='bag' and target=='合上背包':
+        if interrupted():return dict(state=initial,moves=0,stop='interrupted')
+        if not (initial.get('ready') and initial.get('stable',True)
+                and initial.get('bag_mode') in (0,1)
+                and any(item.get('name')==target for item in initial.get('items',[]))):
+            return dict(state=initial,moves=0,stop='not_ready')
+        after=press('B')
+        stop='interrupted' if interrupted() else 'unchanged' if after.get('scene')=='bag' else 'sent'
+        return dict(state=after,moves=0,stop=stop)
     if scene=='box_actions' and target=='放生':
         raise ValueError('放生需要在游戏画面中手动操作')
     if scene in ('storage','box_destination','box_jump'):

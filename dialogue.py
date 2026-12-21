@@ -13,7 +13,51 @@ def append_text(lines, line):
         lines.append(line)
 
 
+def wait_signature(state):
+    # Frame counters and changing HP alone cannot identify a new prompt.
+    battle=state.get('battle',{})
+    return (state.get('scene'),state.get('text_box'),state.get('last_text'),
+            state.get('printing'),state.get('ready'),battle.get('phase'),
+            battle.get('text_active'),battle.get('page_wait'),battle.get('level_panel'))
+
+
 def converse(op, initial, step, interrupted, *, resumed=False):
+    previous=wait_signature(initial)
+    unchanged=0
+    def tracked(key):
+        nonlocal previous,unchanged
+        state=step(key)
+        current=wait_signature(state)
+        unchanged=unchanged+1 if previous==current and not key else 0
+        previous=current
+        return state
+
+    result=_converse(op,initial,tracked,interrupted,resumed=resumed)
+    stop=result['stop']
+    state=result['state']
+    scene=state.get('scene')
+    if stop=='stalled':
+        result['reason']='page_not_advanced'
+    elif stop=='limit':
+        battle=state.get('battle',{})
+        if result['turns']>=MAX_TURNS:reason='turn_limit'
+        elif state.get('printing'):reason='text_printing'
+        elif state.get('text_box')=='script_busy':reason='script_busy'
+        elif scene in ('evolution','intro_animation','encounter'):reason='animation'
+        elif scene=='battle' and battle.get('unrecognized_prompt'):reason='unrecognized_prompt'
+        elif scene in ('battle','dialogue') and unchanged>=MAX_FRAMES-1:reason='no_visible_change'
+        elif scene=='battle':reason='battle_wait'
+        elif scene=='dialogue':reason='dialogue_wait'
+        else:reason='transition'
+        result.update(reason=reason,unchanged_frames=unchanged)
+    elif stop in ('special','unknown','unsupported'):
+        result['reason']='unrecognized_screen'
+    elif stop=='decision' and state.get('battle',{}).get('phase')=='询问' and not state['battle'].get('options'):
+        result['reason']='unrecognized_prompt'
+    return result
+
+
+def _converse(op, initial, step, interrupted, *, resumed=False):
     if op=='advance' and initial.get('scene') in ('battle','encounter','battle_return','field_return','evolution','saving','summary_transition'):
         from battle_actions import advance_battle
         return advance_battle(initial, step, interrupted)
@@ -57,8 +101,10 @@ def converse(op, initial, step, interrupted, *, resumed=False):
             elapsed+=1
             continue
         opening_storage=scene=='storage_menu' and not state.get('options')
-        if opening_storage or (op=='advance' and (scene=='intro_animation' or
-                (scene=='naming' and not state.get('ready')))):
+        settling=scene in ('field','menu','party','bag','summary','choice') and state.get('stable') is False
+        animation=scene in ('bag_transition','intro_animation','menu_transition') or (
+            scene=='naming' and not state.get('ready'))
+        if opening_storage or (op=='advance' and (settling or animation)):
             if elapsed>=MAX_FRAMES:
                 stop='limit'
                 break
