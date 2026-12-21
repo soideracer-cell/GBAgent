@@ -82,6 +82,46 @@ class BattleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             select_battle(self.state,'Scratch',self.fail,lambda:False)
 
+    def doubles(self, cursor=1, active=2):
+        b = dict(self.state['battle'],double=True,phase='目标',active=active,
+                 allies=[0,2],opponents=[1,3],slots=[dict(hp=10) for _ in range(4)],
+                 target=cursor,target_is_ally=cursor in (0,2))
+        return dict(scene='battle',battle=b)
+
+    def test_double_move_stops_at_target(self):
+        state=self.doubles()
+        command=dict(state['battle'],phase='指令',cursor=0,options=['战斗','背包','精灵','逃跑'])
+        after=[dict(state,battle=dict(command,phase='招式')),state]
+        keys=[]
+        def press(key):
+            keys.append(key)
+            return after.pop(0)
+        result=select_battle(dict(state,battle=command),'Scratch',press,lambda:False)
+        self.assertEqual(result['state'],state)
+        self.assertEqual(keys,['A','A'])
+
+    def test_double_choose_second_past_ally(self):
+        after=[self.doubles(0),self.doubles(3),self.doubles(1,0)]
+        keys=[]
+        def press(key):
+            keys.append(key)
+            return after.pop(0)
+        self.assertEqual(select_battle(self.doubles(),'对手2',press,lambda:False)['stop'],'sent')
+        self.assertEqual(keys,['RIGHT','RIGHT','A'])
+
+    def test_double_stop_before_unintended_target(self):
+        for state,reason in [(self.doubles(3,0),'changed'),(self.doubles(),'stalled')]:
+            keys=[]
+            def press(key):
+                keys.append(key)
+                return state
+            self.assertEqual(select_battle(self.doubles(),'对手2',press,lambda:False)['stop'],reason)
+            self.assertEqual(keys,['RIGHT'])
+        state=self.doubles()
+        state['battle']['slots'][1]['hp']=0
+        with self.assertRaises(ValueError):
+            select_battle(state,'对手1',self.fail,lambda:False)
+
     def test_changed_actor(self):
         keys=[]
         def press(k):

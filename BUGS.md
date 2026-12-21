@@ -7,7 +7,7 @@
 ### 环境问题与功能需求
 
 - DeepSeek 101（夜班 005）PowerShell 管道拒绝访问。本机开发终端的 gba.cmd --help 及隔离服务 python agent.py observe 管道、变量捕获正常。未在玩家环境复测，保留直接调用的绕过方式。
-- O-5 已在 observe 显示控制状态。双打手动选招和夜班 012 道具文字交互仍待优化。
+- O-5 已在 observe 显示控制状态。双打己方目标仍需手动选择，夜班 012 道具文字交互仍待优化。
 
 ### DeepSeek 道馆后反馈
 
@@ -16,6 +16,10 @@
 - [ ] Harness 回收子进程。README 已补辅助脚本同进程启动方法。出售数量仍需手动。
 
 ## 已修复
+
+### O-8 双打选招与目标（Support explicit moves and opponent targets in double battles）
+
+- [x] 双打按名选招，目标阶段按在场对手编号确认。模拟验证经过己方、光标停滞、行动者改变和对手倒下。17 条历史目标状态通过编号核对，未验证实机按键时序。全套 119 项单测通过。
 
 ### O-7 道馆后操作（Improve battle menus, memory corrections and compact game feedback）
 

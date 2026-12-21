@@ -26,7 +26,7 @@
 - 精灵中心电脑按 options 进入仓库。在存放精灵或取出精灵模式，用 select 名字或 select "#2" 打开操作菜单，核对 selected 后 select 存放、select 盒子1，或 select 取出。area=box 时 box_list 查当前盒等级并复位光标。slot 从 1 起，box_exit 问是否继续操作。放生仅手动。
 - stable 表示当前界面已识别且没有检测到过渡，不代表可以盲按 A。advance 遇 limit 先读 reason，no_visible_change、unrecognized_prompt 或 stalled 先截图。
 - 地图或战斗背包列表用 select 合上背包 退出。背包和商店当前列表可 select 物品名，操作菜单可 select 使用 或 select 取消。购买出现 quantity 时 select 2 设置并提交数量，核对确认框后再选是或否。背包用 `find_item 疗伤药`，found 只定位。按 A 后看 action_cursor 和选项。电脑 pc_discard 是丢弃，pc_withdraw 是取出，先核对。
-- encounter 或战斗动画用 advance。单打指令或招式阶段可 `select 利爪`，只用一次并等到决策或上限。双打、目标自行判断。战后重新定位。
+- encounter 或战斗动画用 advance。单打或双打的指令或招式阶段可 `select 利爪`。双打先核对 active（0 或 2）。若停在目标阶段，按 targets 用 `select 对手1` 或 `select 对手2`（对应 slots 的 1、3，倒下后不重新编号）。群攻可能直接切到下一位，别补按。己方目标手动选。战后重新定位。
 - 保存与覆盖是两次独立确认，saving 用 advance。进化 evolution 用 advance，学招询问用 select 是或否，summary 对照 moves、new_move 和 cursor 后手动选招，A 可能直接覆盖。gift_message 按 A 关闭。
 - naming 就绪后用 `type_name Luna7`，按 capacity 限长，英文字母和数字，已有内容须为目标前缀。核对后按 START 移到 OK，输满会自动移到 OK，再按 A。调钟用 `set_clock 14:35`，核对后按 A 再选是或否。
 - `press RIGHT 11 19` 按住 11 帧松开 19 帧，数字可省略。支持 A B L R START SELECT 四方向和 B+RIGHT。`sequence UP RIGHT A` 最多 12 键，遇事件提前停，地图按 A 后停。MCP 用 buttons 数组。`timeline B+RIGHT:20 WAIT:2` 用 steps 数组，无事件保护。

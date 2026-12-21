@@ -94,6 +94,46 @@ def advance_battle(state, step, interrupted):
     return dict(state=state, stop=stop, elapsed=elapsed, turns=turns, dialogue=lines)
 
 
+def double_ready(battle):
+    slots = battle.get('slots', [])
+    active = battle.get('active')
+    return (battle.get('double') is True and len(slots)==4
+            and battle.get('allies')==[0,2] and battle.get('opponents')==[1,3]
+            and active in (0,2) and slots[active].get('hp',0)>0)
+
+
+def opponent_targets(battle):
+    if battle.get('phase')!='目标' or not double_ready(battle):
+        return {}
+    return {f'对手{i}':slot for i,slot in enumerate(battle['opponents'],1)
+            if battle['slots'][slot].get('hp',0)>0}
+
+
+def select_opponent(state, target, press, interrupted):
+    initial = state['battle']
+    targets = opponent_targets(initial)
+    if target not in targets:
+        raise ValueError('请指定仍在场的对手1或对手2，己方目标需手动操作')
+    seen = set()
+    def result(stop):
+        return dict(state=state,moves=len(seen),stop=stop)
+    while True:
+        if interrupted():return result('interrupted')
+        b = state.get('battle',{})
+        if (state.get('scene')!='battle' or b.get('active')!=initial['active']
+                or b.get('slots')!=initial['slots'] or opponent_targets(b)!=targets):
+            return result('changed')
+        cursor = b.get('target')
+        if type(cursor)!=int or cursor not in range(4) or b.get('target_is_ally')!=(cursor in b['allies']):
+            return result('unknown')
+        if cursor==targets[target]:
+            state = press('A')
+            return result('interrupted' if interrupted() else 'sent')
+        if cursor in seen:return result('stalled')
+        seen.add(cursor)
+        state = press('RIGHT')
+
+
 def select_battle(state, target, press, interrupted):
     battle = state['battle']
     phase = battle['phase']
@@ -111,8 +151,10 @@ def select_battle(state, target, press, interrupted):
             return dict(state=state,moves=moves,stop='changed')
         state=press('A')
         return dict(state=state,moves=moves,stop='interrupted' if interrupted() else 'sent')
-    if phase not in ('指令','招式') or battle.get('double'):
-        raise ValueError('Select only in a single battle command or move menu')
+    if phase=='目标' and battle.get('double'):
+        return select_opponent(state,target,press,interrupted)
+    if phase not in ('指令','招式') or (battle.get('double') and not double_ready(battle)):
+        raise ValueError('需要可识别的战斗指令或招式菜单')
     commands = battle.get('options', [])
     moves = battle.get('moves', [])
     names = [m.get('name') for m in moves]
@@ -130,7 +172,8 @@ def select_battle(state, target, press, interrupted):
             return result('interrupted')
         b = state.get('battle', {})
         if (state.get('scene')!='battle' or b.get('active')!=battle.get('active')
-                or b.get('double') or b.get('phase')!=phase or b.get('moves')!=moves):
+                or b.get('double')!=battle.get('double') or b.get('phase')!=phase or b.get('moves')!=moves
+                or (battle.get('double') and (not double_ready(b) or b['slots']!=battle['slots']))):
             return result('changed')
         if phase=='指令' and b.get('options')!=commands:
             return result('changed')

@@ -64,6 +64,9 @@ def compact(state,detail=False):
         v=pick(b,'phase prompt options cursor target target_is_ally page_wait level_panel')
         if b.get('slots'):
             v.update(pick(b,'double active allies opponents'))
+            if b.get('phase')=='目标':
+                from battle_actions import opponent_targets
+                v['targets']=opponent_targets(b)
             v['slots']=[pick(m,'name level hp max_hp') if i in b.get('allies',[0,2]) else enemy(m)
                         for i,m in enumerate(b['slots'])]
         v.update(player=pick(b['player'],'name level hp max_hp'),opponent=enemy(b['opponent']))

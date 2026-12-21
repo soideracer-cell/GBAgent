@@ -35,7 +35,7 @@ def mcp():
                 'GBA. observe state; inspect details; screenshot PNG. look terrain. '
                 'Known map tiles, absolute x,y: plan/walk/approach (48 steps per walk, optional avoid_grass); talk x,y approaches then interacts, omit both if facing. '
                 'advance intro_animation/dialogue/encounter/battle; check stop, dialogue, state. '
-                'target: select exact listed menu option, single battle command or move (moves/escape wait for decision); '
+                'target: select exact listed menu option, battle command or move; in doubles select 对手1 or 对手2 only at 目标 using listed targets; '
                 'find_item exact bag name, type_name ASCII alphanumeric, set_clock HH:MM (all three leave confirmation); '
                 'details: optional member, opens party summary. box_list: scan current storage grid. '
                 'switch/take_item: member (unique name or #1-#6); give_item/use_item: target item and member (omit for balls); reorder: member and destination member in target. '

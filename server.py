@@ -169,7 +169,7 @@ def action(a,*,stride=False):
                 before=initial
                 initial=action(dict(op='press',source=a.get('source','agent'),key='',frames=12,rest=0))
                 # Cursor and text may settle without changing the decision.
-                fields=('phase','active','double','options','moves','prompt','player','opponent')
+                fields=('phase','active','double','options','moves','prompt','player','opponent','slots')
                 if initial.get('scene')!='battle' or any(
                         initial.get('battle',{}).get(k)!=before['battle'].get(k) for k in fields):
                     return dict(state=initial,moves=0,stop='changed')
