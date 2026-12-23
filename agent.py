@@ -37,7 +37,7 @@ def mcp():
         if 'id' not in msg:continue
         reply=dict(jsonrpc='2.0',id=msg['id'])
         method=msg['method'];args=msg.get('params',{})
-        if method=='initialize':reply['result']=dict(protocolVersion='2024-11-05',capabilities={'tools':{}},serverInfo=dict(name='gbagent',version='0.1.0'))
+        if method=='initialize':reply['result']=dict(protocolVersion='2024-11-05',capabilities={'tools':{}},serverInfo=dict(name='gbagent',version='0.2.0'))
         elif method=='tools/list':
             description=(
                 'GBA. Optional say field: short public spectator remark on game actions or op=say alone. speed: integer value 1/2/4/10 when agent controls and speed_locked is false. observe state; inspect details; screenshot PNG. look terrain. '

@@ -6,7 +6,7 @@
 
 ## 基线和安全
 
-- GitHub 主分支 main，开发分支 dev/agent-tools。本机两份玩家副本已部署 3b526f0，已核对程序文件与存档。DeepSeek 的 AGENTS.md 含专属记忆规则及跨会话约定，后续须合并更新。此次未推送。源码推送与 Release 分开，下载包仍是旧版。下次部署或推送须另行获得授权。
+- GitHub 主分支 main，开发分支 dev/agent-tools。本机两份玩家副本已部署 3b526f0，已核对程序文件与存档。DeepSeek 的 AGENTS.md 含专属记忆规则及跨会话约定，后续须合并更新。v0.2.0 发布基线包含直播模式与 MCP 版本号更新。下次部署或推送须另行获得授权。
 - runtime、core 下 DLL 和 data/game.gba 仅本机使用，已忽略。测试只用独立目录的副本，不读写玩家当前游戏进程和存档。不要发布 ROM、运行数据、截图或私有路径。公开发布需用户明确要求。
 - 从 portable.py、agent.py、server.py 追踪 CLI/MCP 与模拟器交互。先核对 adapter.py、emerald.py、presentation.py、player.py、atlas.py 的现状再改，避免重复实现。只通过正常输入玩，不写游戏内存。
 - 优先脚本化小规模回归。用户偏好将繁琐实机测试委托给 DeepSeek Harness CLI，只收简报。避免重新长时间通关。
